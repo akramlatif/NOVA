@@ -1,6 +1,6 @@
 # NOVA — Environment Setup Guide (Phase 1)
 
-*Every command explained. Run them one at a time and check the output before moving on.*
+*Every command explained. Run them one at the time and check the output before moving on.*
 
 This guide targets **Windows 11**, project root **`D:\NOVA`**, and the
 constraints: i5-5200U · 8 GB RAM · HDD · no GPU assumed.
