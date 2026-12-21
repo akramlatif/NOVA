@@ -36,8 +36,12 @@ export default function MemoryView({ onNotify }) {
   ];
 
   useEffect(() => {
-    fetchMemories();
     fetchPreferences();
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(fetchMemories, 200);
+    return () => clearTimeout(timer);
   }, [searchQuery, selectedCategory]);
 
   const fetchMemories = async () => {
@@ -73,9 +77,9 @@ export default function MemoryView({ onNotify }) {
     }
   };
 
-  const handleDeleteMemory = async (key) => {
+  const handleDeleteMemory = async (key, category) => {
     try {
-      await api.deleteMemory(key);
+      await api.deleteMemory(key, category);
       onNotify(`Forgot memory "${key}"`, 'info');
       fetchMemories();
     } catch (err) {
@@ -101,7 +105,7 @@ export default function MemoryView({ onNotify }) {
     <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
       <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Persistent Memory & User Preferences</h1>
+          <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Memory</h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
             SQLite-backed episodic memory with privacy sanitization blocking passwords and secret keys.
           </p>
@@ -222,7 +226,7 @@ export default function MemoryView({ onNotify }) {
                     {m.category}
                   </span>
                   <button
-                    onClick={() => handleDeleteMemory(m.key)}
+                    onClick={() => handleDeleteMemory(m.key, m.category)}
                     title="Forget memory"
                     style={{ padding: '4px', color: 'var(--text-muted)' }}
                   >

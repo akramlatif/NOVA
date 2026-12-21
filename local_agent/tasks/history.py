@@ -26,6 +26,10 @@ class TaskHistory:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.db_path)
+        # Local E-drive databases. Append commits instead of rewriting a rollback
+        # journal per status/message. Keep committed writes durable on power loss.
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 

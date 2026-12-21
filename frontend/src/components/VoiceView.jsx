@@ -38,7 +38,8 @@ export default function VoiceView({ onNotify }) {
     if (!testText.trim() || isSpeaking) return;
     setIsSpeaking(true);
     try {
-      await api.voiceSpeak(testText, speechRate);
+      const result = await api.voiceSpeak(testText, speechRate);
+      if (!result.success) throw new Error("Speech unavailable");
       onNotify('Speech synthesized via Windows SAPI5', 'success');
     } catch (err) {
       onNotify('Failed to synthesize speech', 'error');
@@ -48,7 +49,7 @@ export default function VoiceView({ onNotify }) {
   };
 
   const handleRecord = async () => {
-    if (isListening) return;
+    if (isListening || !window.confirm("Speech recognition sends audio to Google. Record now?")) return;
     setIsListening(true);
     setTranscript('');
     onNotify('Recording microphone for 5 seconds...', 'info');
@@ -74,7 +75,7 @@ export default function VoiceView({ onNotify }) {
     } else {
       try {
         await api.toggleWakeWord(false);
-        onNotify('Wake-word listener disabled', 'info');
+        onNotify('Wake-word matching disabled', 'info');
         fetchStatus();
       } catch (err) {
         onNotify('Failed to disable wake word', 'error');
@@ -85,7 +86,7 @@ export default function VoiceView({ onNotify }) {
   const confirmWakeWordConsent = async () => {
     try {
       await api.toggleWakeWord(true, true);
-      onNotify('Wake-word listening enabled with affirmative user consent', 'success');
+      onNotify('Wake-word matching enabled', 'success');
       setShowConsentModal(false);
       fetchStatus();
     } catch (err) {
@@ -96,9 +97,9 @@ export default function VoiceView({ onNotify }) {
   return (
     <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Voice Controls & Speech Interface</h1>
+        <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Voice</h1>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
-          Natural voice interaction powered by Windows SAPI5 (TTS) and local speech recognition.
+          Windows reads replies aloud. Recording sends speech to Google for transcription.
         </p>
       </div>
 
@@ -226,7 +227,7 @@ export default function VoiceView({ onNotify }) {
           </div>
 
           <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '16px' }}>
-            NOVA strictly honors privacy by disabling background listening until explicit affirmative user consent is granted.
+            Enable matching on recorded commands. This setting does not start a background microphone.
           </p>
 
           <div style={{
@@ -292,7 +293,7 @@ export default function VoiceView({ onNotify }) {
               <h3 style={{ fontSize: '16px', fontWeight: 600 }}>Enable Background Audio Listening?</h3>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '20px' }}>
-              Enabling the wake-word feature allows NOVA to listen for the trigger word <strong>"Nova"</strong> in the background. Audio is processed locally and discarded immediately.
+              Allow wake-word matching on voice commands? The speech recognition service may process audio online.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
               <button

@@ -34,6 +34,10 @@ class BrowserControllerError(Exception):
 class BrowserController:
     """Controls browser instances and tab sessions using a thread-affine executor."""
 
+    # Budget for three launch attempts plus Playwright driver and page creation.
+    LAUNCH_MS = 45000
+    STARTUP_SECONDS = 3 * LAUNCH_MS / 1000 + 30
+
     RESOURCE_CONSCIOUS_ARGS = [
         "--disable-gpu",
         "--disable-dev-shm-usage",
@@ -75,10 +79,12 @@ class BrowserController:
             assert self._active_page is not None
             return action(self._active_page)
 
-        # Allow extra headroom for cold-starting browser processes on HDD / low-power hardware
-        cold_start_buffer = 30.0 if not (self._browser and self._browser.is_connected()) else 10.0
-        timeout = timeout_seconds or (self.default_timeout_ms / 1000.0 + cold_start_buffer)
+        # Keep caller-supplied deadlines absolute. Otherwise complete startup
+        # on the worker before starting the page operation deadline.
         try:
+            if timeout_seconds is None:
+                self.start()
+            timeout = timeout_seconds or (self.default_timeout_ms / 1000.0 + 10)
             future = self._executor.submit(_runner)
             return future.result(timeout=timeout)
         except Exception as e:
@@ -94,13 +100,14 @@ class BrowserController:
         self._playwright = sync_playwright().start()
         launch_args = list(self.RESOURCE_CONSCIOUS_ARGS)
 
-        channels_to_try = [self.preferred_channel, "msedge", None]
+        channels_to_try = dict.fromkeys([self.preferred_channel, "msedge", None])
         last_error = None
 
         for channel in channels_to_try:
             try:
                 kwargs: Dict[str, Any] = {
                     "headless": self.headless,
+                    "timeout": self.LAUNCH_MS,
                     "args": launch_args,
                 }
                 if channel:
@@ -121,7 +128,7 @@ class BrowserController:
 
         self._context = self._browser.new_context(
             viewport={"width": 1280, "height": 800},
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 NOVA/0.1",
+            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 NOVA/2.0",
             accept_downloads=True,
         )
         self._context.set_default_timeout(self.default_timeout_ms)
@@ -131,7 +138,7 @@ class BrowserController:
         """Explicitly initialize the browser on its dedicated worker thread."""
         def _start():
             self._ensure_started()
-        self._executor.submit(_start).result(timeout=self.default_timeout_ms / 1000.0 + 30.0)
+        self._executor.submit(_start).result(timeout=self.STARTUP_SECONDS)
 
     def stop(self) -> None:
         """Close browser processes and contexts on the dedicated thread."""

@@ -1,6 +1,6 @@
 [package]
 name = "nova-desktop"
-version = "1.0.0"
+version = "2.0.0"
 description = "NOVA — Personal AI Computer Assistant"
 authors = ["Akram Latif <akramlatif1122@gmail.com>"]
 edition = "2021"

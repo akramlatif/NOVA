@@ -25,13 +25,17 @@ class MemoryStore:
         self.db_path = Path(db_path).resolve()
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path), check_same_thread=False)
+        # Local E-drive databases. Append commits instead of rewriting a rollback
+        # journal per status/message. Keep committed writes durable on power loss.
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 
     def _init_schema(self) -> None:
         """Initialize database tables and ensure default user exists."""
         with self._conn:
-            self._conn.executescript(SQL_SCHEMA_DDL)
+            self._conn.executescript("BEGIN;\n" + SQL_SCHEMA_DDL)
             now = datetime.now(timezone.utc).isoformat()
             self._conn.execute(
                 """

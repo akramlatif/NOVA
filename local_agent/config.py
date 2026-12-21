@@ -33,7 +33,7 @@ def load_config(project_root: Path | None = None) -> NovaConfig:
     Defaults are hardware-appropriate (llama3.2:3b on localhost Ollama),
     so NOVA works out of the box after `ollama pull llama3.2:3b`.
     """
-    root = project_root or Path(__file__).resolve().parents[2]
+    root = project_root or Path(__file__).resolve().parents[1]
     env_path = root / ".env"
     if env_path.exists():
         load_dotenv(env_path)

@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # NOVA — Desktop Installer Builder (Tauri v2 + React)
 # ------------------------------------------------------------------------------
 # Builds the React frontend and packages the Windows installer using Tauri.
@@ -7,7 +7,8 @@
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-Set-Location $ProjectRoot
+Set-Location -LiteralPath $ProjectRoot
+. "$PSScriptRoot\nova_environment.ps1"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "   NOVA — Desktop Installer Builder                       " -ForegroundColor Cyan

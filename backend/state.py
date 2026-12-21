@@ -48,8 +48,8 @@ class AppState:
         # 3. Initialize Tool Registry and register tools
         self.tool_registry = ToolRegistry()
         register_safe_tools(self.tool_registry)
-        register_voice_tools(self.tool_registry)
-        register_memory_tools(self.tool_registry)
+        self.voice_controller = register_voice_tools(self.tool_registry)
+        register_memory_tools(self.tool_registry, self.memory_manager)
 
         # 4. Initialize Task Planner & Orchestrator
         self.planner = TaskPlanner(
@@ -61,8 +61,6 @@ class AppState:
             registry=self.tool_registry,
         )
 
-        # 5. Initialize Voice Controller
-        self.voice_controller = VoiceController()
 
         # 6. Initialize System Monitor
         self.system_monitor = SystemMonitor()
@@ -103,7 +101,7 @@ class AppState:
         disk_primary = disks[0] if disks else {"percent": 0.0, "free_gb": 0.0, "total_gb": 0.0}
 
         running_agents = []
-        if self.active_tasks:
+        if any(t["status"] in ("planning", "running") for t in self.active_tasks.copy().values()):
             running_agents.append("task_orchestrator")
         if self.voice_controller.wakeword.enabled:
             running_agents.append("voice_wakeword_listener")
@@ -115,7 +113,7 @@ class AppState:
             "ram_total_gb": summary["ram"]["total_gb"],
             "disk_percent": disk_primary.get("percent", 0.0),
             "disk_free_gb": disk_primary.get("free_gb", 0.0),
-            "active_tasks": len([t for t in self.active_tasks.values() if t.get("status") == "running"]),
+            "active_tasks": len([t for t in self.active_tasks.copy().values() if t.get("status") == "running"]),
             "running_agents": running_agents,
         }
 

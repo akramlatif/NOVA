@@ -45,7 +45,7 @@ export default function SettingsView({ onNotify }) {
   return (
     <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '20px', fontWeight: 700 }}>System Configuration & Preferences</h1>
+        <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Settings</h1>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
           Configure runtime environments, AI model backend, and persistent memory retention.
         </p>

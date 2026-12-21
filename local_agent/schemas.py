@@ -58,6 +58,13 @@ class NovaResponse(BaseModel):
       response_type, user_message, detected_intent, requested_action,
       required_tools, execution_plan, requires_confirmation
     """
+    def display_text(self) -> str:
+        if self.requested_action:
+            return self.requested_action
+        if self.execution_plan:
+            return "\n".join(self.execution_plan)
+        return "I couldn't interpret that reply. Please try rephrasing."
+
     model_config = {"extra": "forbid"}  # reject invented fields
 
     response_type: ResponseType

@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
-import TasksView from './components/TasksView';
-import VoiceView from './components/VoiceView';
-import MemoryView from './components/MemoryView';
-import RemoteView from './components/RemoteView';
-import SystemView from './components/SystemView';
-import SettingsView from './components/SettingsView';
+const TasksView = React.lazy(() => import('./components/TasksView'));
+const VoiceView = React.lazy(() => import('./components/VoiceView'));
+const MemoryView = React.lazy(() => import('./components/MemoryView'));
+const RemoteView = React.lazy(() => import('./components/RemoteView'));
+const SystemView = React.lazy(() => import('./components/SystemView'));
+const SettingsView = React.lazy(() => import('./components/SettingsView'));
 import { api } from './api';
 
 export default function App() {
@@ -15,7 +15,8 @@ export default function App() {
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [systemStatus, setSystemStatus] = useState(null);
   const [pendingApprovals, setPendingApprovals] = useState([]);
-  const [assistantOnline, setAssistantOnline] = useState(true);
+
+  const [session, setSession] = useState(0);
   const [notification, setNotification] = useState(null);
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export default function App() {
   };
 
   const pollTelemetry = async () => {
+    if (document.hidden) return;
     try {
       const [status, apprs] = await Promise.all([
         api.getSystemStatus().catch(() => null),
@@ -63,6 +65,7 @@ export default function App() {
   };
 
   const handleResetConversation = () => {
+    setSession(value => value + 1);
     setActiveConversationId(null);
     setCurrentView('chat');
     notify('Started new conversation session', 'info');
@@ -87,22 +90,22 @@ export default function App() {
   };
 
   return (
-    <div style={{ display: 'flex', width: '100vw', height: '100vh', overflow: 'hidden' }}>
+    <div className="workspace">
       {/* Sidebar Navigation */}
       <Sidebar
         currentView={currentView}
         setCurrentView={setCurrentView}
         systemStatus={systemStatus}
         pendingApprovalsCount={pendingApprovals.length}
-        assistantOnline={assistantOnline}
-        setAssistantOnline={setAssistantOnline}
         onResetConversation={handleResetConversation}
       />
 
       {/* Main View Container */}
       <main style={{ flex: 1, height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+        <React.Suspense fallback={<p role="status">Loading view...</p>}>
         {currentView === 'chat' && (
-          <ChatView
+          <ChatView key={session}
+            openTasks={() => setCurrentView("tasks")}
             conversations={conversations}
             activeConversationId={activeConversationId}
             setActiveConversationId={setActiveConversationId}
@@ -116,11 +119,12 @@ export default function App() {
         {currentView === 'remote' && <RemoteView onNotify={notify} />}
         {currentView === 'system' && <SystemView onNotify={notify} />}
         {currentView === 'settings' && <SettingsView onNotify={notify} />}
+        </React.Suspense>
       </main>
 
       {/* Notification Toast */}
       {notification && (
-        <div style={{
+        <div role="status" style={{
           position: 'fixed',
           bottom: '24px',
           right: '24px',

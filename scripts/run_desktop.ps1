@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # NOVA — Desktop Application Launcher (Windows 11)
 # ------------------------------------------------------------------------------
 # Starts the localhost-only FastAPI backend service and opens the NOVA desktop UI.
@@ -7,7 +7,8 @@
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-Set-Location $ProjectRoot
+Set-Location -LiteralPath $ProjectRoot
+. "$PSScriptRoot\nova_environment.ps1"
 
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "   NOVA — Personal AI Computer Assistant Launcher         " -ForegroundColor Cyan
@@ -22,11 +23,11 @@ if (-not (Test-Path $PythonVenv)) {
 }
 
 # 2. Check if Backend is already responding
-$BackendUrl = "http://127.0.0.1:8000/api/health"
+$BackendUrl = "http://127.0.0.1:8000/api/settings"
 $BackendRunning = $false
 try {
     $res = Invoke-RestMethod -Uri $BackendUrl -Method Get -TimeoutSec 2 -ErrorAction SilentlyContinue
-    if ($res.status -eq "ok") {
+    if ($res.model_name) {
         $BackendRunning = $true
         Write-Host "[OK] NOVA Backend is already running on port 8000" -ForegroundColor Green
     }
@@ -42,7 +43,15 @@ if (-not $BackendRunning) {
         -WorkingDirectory $ProjectRoot `
         -PassThru -WindowStyle Hidden
 
-    Start-Sleep -Seconds 3
+    $ready = $false
+    for ($attempt = 0; $attempt -lt 30; $attempt++) {
+        if ($BackendProcess.HasExited) { throw "NOVA server stopped during startup" }
+        try {
+            $ready = (Invoke-RestMethod $BackendUrl -TimeoutSec 2).model_name
+            if ($ready) { break }
+        } catch { Start-Sleep -Seconds 1 }
+    }
+    if (-not $ready) { throw "NOVA server did not become ready" }
     Write-Host "[OK] Backend server started (PID: $($BackendProcess.Id))" -ForegroundColor Green
 }
 
@@ -58,7 +67,7 @@ if (Test-Path $TauriExe) {
 } else {
     # Launch via Windows Edge App Mode (Chromium/WebView2 native window with no browser address bar)
     $EdgePaths = @(
-        "$env:ProgramFiles (x86)\Microsoft\Edge\Application\msedge.exe",
+        "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
         "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
     )
     $EdgeExe = $EdgePaths | Where-Object { Test-Path $_ } | Select-Object -First 1

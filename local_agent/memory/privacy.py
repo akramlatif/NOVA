@@ -58,6 +58,9 @@ class PrivacyScrubber:
                 f"Memory content rejected: detected {secret_type_v}. Passwords and API tokens cannot be memorized."
             )
 
+        if re.search(r"(?:^|[\s_-])(?:password|passwd|pwd|api[_-]?key|token|secret)$", key.strip(), re.I):
+            raise PrivacyViolationError("Credential fields cannot be stored as memory")
+
     @classmethod
     def scrub_text(cls, text: str) -> str:
         """Replace detected secrets with [REDACTED_SECRET]."""

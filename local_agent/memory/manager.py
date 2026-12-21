@@ -7,6 +7,7 @@ relevance retrieval, TTL expiration, privacy validation, and prompt formatting.
 from __future__ import annotations
 
 import datetime
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Union
 
@@ -107,32 +108,38 @@ class MemoryManager:
         if not self.enabled:
             return ""
 
-        words = [w.strip() for w in user_request.split() if len(w.strip()) > 3]
+        tokens = re.findall(r"[^\W_]+", user_request.casefold())
+        ignored = {"what", "where", "please", "with", "that", "about", "this", "have", "from"}
+        words = list(dict.fromkeys(w for w in tokens if len(w) >= 3 and w not in ignored))
+        if not words or limit <= 0:
+            return ""
         collected: Dict[int, MemoryEntry] = {}
 
         # Search overall and per significant keyword
-        for entry in self.store.search_memories(query=user_request[:50], limit=limit):
+        for entry in self.store.search_memories(query=" ".join(words)[:50], limit=limit):
             if entry.id is not None:
                 collected[entry.id] = entry
 
         for word in words[:4]:
-            if len(collected) >= limit:
-                break
             for entry in self.store.search_memories(query=word, limit=3):
                 if entry.id is not None and entry.id not in collected:
                     collected[entry.id] = entry
 
         if not collected:
             # Fallback: include general preferences
-            prefs = self.store.list_preferences(limit=5)
+            prefs = self.store.list_preferences()
             if prefs:
-                lines = [f"- [Preference] {k}: {v}" for k, v in prefs.items()]
+                lines = [f"- [Preference] {k}: {v}" for k, v in list(prefs.items())[:limit]]
                 return "### User Preferences\n" + "\n".join(lines)
             return ""
 
         lines = []
-        for entry in list(collected.values())[:limit]:
-            lines.append(f"- [{entry.category.value.capitalize()}] {entry.key}: {entry.content}")
+        def relevance(entry):
+            terms = set(re.findall(r"[^\W_]+", f"{entry.key} {entry.content}".casefold()))
+            return len(terms.intersection(words)), entry.confidence, entry.updated_at
+
+        for entry in sorted(collected.values(), key=relevance, reverse=True)[:limit]:
+            lines.append(f"- [{entry.category.value.capitalize()}] {entry.key}: {entry.content[:400]}")
 
         return "### Relevant Persistent Memories\n" + "\n".join(lines)
 

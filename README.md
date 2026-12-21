@@ -4,8 +4,7 @@ NOVA is a **local-first** personal AI assistant for Windows 11 that understands
 natural-language instructions and performs real-world tasks on your computer
 and through a web interface — with explicit permissions and security from day one.
 
-> **Status: Phase 11 — Security, Testing and Optimization.**
-> NOVA is built phase by phase. Nothing is marked done until it is tested and approved.
+> **NOVA 2.0.0** | [Phases 13-20 and verification](docs/NOVA_2.md)
 
 ## What NOVA is being built to do (eventually)
 
@@ -24,7 +23,7 @@ tested, and approved.
 |---|---|---|
 | CPU | Intel Core i5-5200U (2 cores / 4 threads) | Small models; reliability over speed |
 | RAM | 8 GB | 3B-parameter quantized models maximum |
-| Storage | HDD, project on D: | Models and data live on `D:\NOVA`; first loads are slow |
+| Storage | HDD, project on E: | Models and data live on `E:\3rd Semester\Projects\NOVA`; first loads are slow |
 | GPU | Not assumed | CPU-only quantized inference (Ollama) |
 | OS | Windows 11 | Desktop automation will use Windows APIs |
 
@@ -42,7 +41,7 @@ tested, and approved.
 ## Project structure
 
 ```
-D:\NOVA\
+E:\3rd Semester\Projects\NOVA\
 ├── backend\        # FastAPI service                    (Phase 7)
 ├── frontend\       # React web UI                      (Phase 8)
 ├── desktop\        # Tauri desktop shell                (Phase 8)
@@ -60,9 +59,8 @@ D:\NOVA\
 Full guide with every command explained: **[docs/ENVIRONMENT_SETUP.md](docs/ENVIRONMENT_SETUP.md)**
 
 ```powershell
-cd D:\
-git clone https://github.com/akramlatif/NOVA.git
-cd NOVA
+Set-Location -LiteralPath 'E:\3rd Semester\Projects\NOVA'
+. .\scripts\nova_environment.ps1
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
@@ -115,8 +113,9 @@ Details: **[docs/PHASE2_AI_BRAIN.md](docs/PHASE2_AI_BRAIN.md)**
 | 10 | Web dashboard and secure remote access (WebSockets, Device Pairing) | **Approved** ✅ |
 | 11 | Security assessment, threat modeling, and performance benchmarks | **Approved** ✅ |
 | 12 | Final integration, end-to-end scenarios, release v1.0.0 packaging | **Implemented & Tested** 🟢 |
+| 13-20 | [NOVA 2.0 changes and checks](docs/NOVA_2.md) | Source and web build |
 
-## Documentation Suite (v1.0.0)
+## Earlier documentation (v1.0.0)
 
 - **[Architecture & Subsystem Breakdown](docs/ARCHITECTURE.md)**
 - **[Installation & Setup Guide](docs/INSTALLATION.md)**

@@ -2,7 +2,8 @@
  * NOVA API Client — Localhost FastAPI bridge.
  */
 
-const BASE_URL = '/api';
+const BASE_URL = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:'
+  ? 'http://127.0.0.1:8000/api' : '/api';
 
 // Retrieve auth token from localStorage if present
 export function getAuthToken() {
@@ -110,7 +111,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ key, content, category }),
     }),
-  deleteMemory: (key) => request(`/memory/${key}`, { method: 'DELETE' }),
+  deleteMemory: (key, category) => request(`/memory/${encodeURIComponent(key)}?category=${encodeURIComponent(category)}`, { method: 'DELETE' }),
   getPreferences: (category) => {
     const qs = category ? `?category=${category}` : '';
     return request(`/preferences${qs}`);
@@ -131,7 +132,7 @@ export const api = {
   voiceListen: (duration = 5.0) =>
     request('/voice/listen', {
       method: 'POST',
-      body: JSON.stringify({ duration, adjust_noise: false }),
+      body: JSON.stringify({ duration, adjust_noise: true }),
     }),
   toggleWakeWord: (enabled, consent = false) =>
     request('/voice/wakeword', {

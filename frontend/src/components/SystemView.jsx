@@ -18,7 +18,7 @@ export default function SystemView({ onNotify }) {
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 4000);
+    const interval = setInterval(() => !document.hidden && fetchData(), 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -46,7 +46,7 @@ export default function SystemView({ onNotify }) {
     <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
       <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700 }}>System Telemetry & Downloads</h1>
+          <h1 style={{ fontSize: '20px', fontWeight: 700 }}>System overview</h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
             Hardware resource monitoring and safe download tracking.
           </p>

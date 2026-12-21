@@ -20,7 +20,7 @@ export default function TasksView({ onNotify }) {
 
   useEffect(() => {
     fetchTasksAndApprovals();
-    const interval = setInterval(fetchTasksAndApprovals, 3000);
+    const interval = setInterval(() => !document.hidden && fetchTasksAndApprovals(), 3000);
     return () => clearInterval(interval);
   }, []);
 
@@ -88,7 +88,7 @@ export default function TasksView({ onNotify }) {
     <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
       {/* Header */}
       <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Task Orchestration & Agent Activity</h1>
+        <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Task activity</h1>
         <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
           Deconstruct multi-step computer tasks into executable tool plans with human-in-the-loop safety.
         </p>

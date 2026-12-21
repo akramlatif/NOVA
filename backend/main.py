@@ -4,7 +4,12 @@ Provides REST and WebSocket endpoints for NOVA's React & Tauri desktop applicati
 """
 
 import os
-import uuid
+from pathlib import Path
+import json
+import time
+from local_agent.llm.provider import LLMError
+from local_agent.memory.privacy import PrivacyViolationError
+from local_agent.voice.stt import SpeechRecognitionError
 import logging
 from typing import Any, Dict, List, Optional
 from datetime import datetime, timezone
@@ -43,6 +48,7 @@ from backend.models import (
     RemoteTaskResponse,
 )
 from backend.state import state
+from backend import execution
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("nova.backend")
@@ -50,8 +56,17 @@ logger = logging.getLogger("nova.backend")
 app = FastAPI(
     title="NOVA Local Assistant API",
     description="Localhost-only API for NOVA Desktop and Web UI",
-    version="1.0.0",
+    version="2.0.0",
 )
+
+@app.exception_handler(PrivacyViolationError)
+async def blocked_memory(request, exc):
+    return JSONResponse(status_code=400, content={"detail": "Sensitive memory rejected"})
+
+
+def did_speak(result):
+    return result.get("spoken", False) if isinstance(result, dict) else bool(result)
+
 
 security_bearer = HTTPBearer(auto_error=False)
 
@@ -112,7 +127,7 @@ def get_health():
     return HealthResponse(
         status="ok",
         app="NOVA",
-        version="1.0.0",
+        version="2.0.0",
         ollama_ready=ollama_ok,
     )
 
@@ -215,21 +230,25 @@ def delete_conversation(conv_id: str):
 def chat(req: ChatRequest):
     """Send a user message to NOVA's AI engine."""
     conv_id = req.conversation_id
-    if not conv_id or not state.engine.store.exists(conv_id):
+    created = not conv_id or not state.engine.store.exists(conv_id)
+    if created:
         conv_id = state.engine.store.new_conversation(
             title=req.message[:30] + ("..." if len(req.message) > 30 else "")
         )
 
     # Engine chat execution with persistent memory integration
-    nova_resp = state.engine.chat(conversation_id=conv_id, user_message=req.message)
+    try:
+        nova_resp = state.engine.chat(conversation_id=conv_id, user_message=req.message)
+    except LLMError as exc:
+        if created and not state.engine.store.message_count(conv_id):
+            state.engine.store.delete_conversation(conv_id)
+        raise HTTPException(503, "Check that Ollama is running and the configured model is installed.") from exc
     spoken = False
 
-    msg_text = nova_resp.requested_action or (
-        nova_resp.execution_plan[0] if nova_resp.execution_plan else "Message received."
-    )
+    msg_text = nova_resp.display_text()
 
     if req.speak_response and msg_text:
-        spoken = state.voice_controller.speak(msg_text)
+        spoken = did_speak(state.voice_controller.speak(msg_text))
 
     return ChatResponse(
         conversation_id=conv_id,
@@ -247,46 +266,13 @@ def chat(req: ChatRequest):
 # 3. Tasks & Orchestration
 # ---------------------------------------------------------------------------
 
-def _run_task_background(task_id: str, instruction: str):
-    """Background worker executing task orchestrator."""
-    state.active_tasks[task_id]["status"] = "planning"
-    try:
-        plan = state.planner.plan(instruction)
-        state.active_tasks[task_id]["steps"] = [
-            {"index": s.index, "action": s.action, "params": s.params, "description": s.description, "status": "pending"}
-            for s in plan.steps
-        ]
-        state.active_tasks[task_id]["total_steps"] = len(plan.steps)
-        state.active_tasks[task_id]["status"] = "running"
-
-        result = state.orchestrator.execute_plan(plan)
-        state.active_tasks[task_id]["status"] = "completed" if result.success else "failed"
-        state.active_tasks[task_id]["result"] = result.summary
-        state.active_tasks[task_id]["error"] = result.error if not result.success else None
-    except Exception as e:
-        logger.exception("Task execution error")
-        state.active_tasks[task_id]["status"] = "failed"
-        state.active_tasks[task_id]["error"] = str(e)
-
-
 @app.post("/api/tasks", response_model=TaskStatusResponse)
 def submit_task(req: TaskSubmitRequest, bg: BackgroundTasks):
     """Submit a complex goal for task planning and execution."""
-    task_id = str(uuid.uuid4())
-    state.active_tasks[task_id] = {
-        "task_id": task_id,
-        "instruction": req.instruction,
-        "status": "queued",
-        "current_step": 0,
-        "total_steps": 0,
-        "steps": [],
-        "result": None,
-        "error": None,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
+    task_id = execution.enqueue(req.instruction)
 
     if req.auto_execute:
-        bg.add_task(_run_task_background, task_id, req.instruction)
+        bg.add_task(execution.execute, task_id)
 
     return TaskStatusResponse(
         task_id=task_id,
@@ -338,7 +324,7 @@ def cancel_task(task_id: str):
     """Cancel an ongoing task."""
     if task_id not in state.active_tasks:
         raise HTTPException(status_code=404, detail="Task not found")
-    state.active_tasks[task_id]["status"] = "cancelled"
+    execution.cancel(task_id)
     return {"status": "cancelled", "task_id": task_id}
 
 
@@ -358,17 +344,17 @@ def list_pending_approvals():
             payload=a.get("payload", {}),
             created_at=a["created_at"],
         )
-        for a in state.pending_approvals.values()
+        for a in state.pending_approvals.copy().values()
         if a.get("status") == "pending"
     ]
 
 
 @app.post("/api/approvals/{approval_id}/decision")
-def submit_approval_decision(approval_id: str, req: ApprovalDecisionRequest):
+def submit_approval_decision(approval_id: str, req: ApprovalDecisionRequest, bg: BackgroundTasks):
     """Approve or reject a pending security/automation action."""
     if approval_id not in state.pending_approvals:
         raise HTTPException(status_code=404, detail="Approval request not found")
-    resolved = state.resolve_approval(approval_id, req.approved)
+    resolved = execution.decide(approval_id, req.approved, bg)
     return {"approval_id": approval_id, "resolved": resolved, "decision": req.approved}
 
 
@@ -441,16 +427,27 @@ def voice_speak(req: SpeakRequest):
     if req.rate:
         state.voice_controller.tts.set_rate(req.rate)
     if req.voice_index is not None:
-        state.voice_controller.tts.set_voice(req.voice_index)
+        voices = state.voice_controller.tts.list_voices()
+        if not 0 <= req.voice_index < len(voices):
+            raise HTTPException(422, "Unknown voice")
+        state.voice_controller.tts.set_voice(voices[req.voice_index]["id"])
     success = state.voice_controller.speak(req.text)
-    return {"success": success, "text": req.text}
+    return {"success": did_speak(success), "text": req.text}
 
 
 @app.post("/api/voice/listen")
 def voice_listen(req: ListenRequest):
     """Listen for speech from microphone."""
-    text = state.voice_controller.listen(duration=req.duration, adjust_noise=req.adjust_noise)
-    return {"transcript": text, "has_text": bool(text.strip())}
+    try:
+        result = state.voice_controller.listen(timeout=req.duration, phrase_time_limit=req.duration,
+                                               adjust_noise=req.adjust_noise)
+    except SpeechRecognitionError as exc:
+        raise HTTPException(503, str(exc)) from exc
+    text = result.get("text", "").strip()
+    detector = state.voice_controller.wakeword
+    if detector.enabled:
+        text = detector.extract_command(text) if detector.is_wake_word(text) else ""
+    return {"transcript": text, "has_text": bool(text)}
 
 
 @app.post("/api/voice/wakeword")
@@ -458,12 +455,12 @@ def toggle_wakeword(req: WakeWordToggleRequest):
     """Enable or disable wake-word listening with explicit consent."""
     if req.enabled:
         try:
-            state.voice_controller.enable_wake_word(consent=req.consent)
-            return {"status": "enabled", "listening": True}
+            state.voice_controller.wakeword.enable_with_consent(consent=req.consent)
+            return {"status": "enabled", "listening": state.voice_controller.is_listening}
         except Exception as e:
             raise HTTPException(status_code=400, detail=str(e))
     else:
-        state.voice_controller.disable_wake_word()
+        state.voice_controller.wakeword.disable()
         return {"status": "disabled", "listening": False}
 
 
@@ -474,7 +471,16 @@ def toggle_wakeword(req: WakeWordToggleRequest):
 @app.get("/api/downloads")
 def list_downloads():
     """List completed or active downloads."""
-    return state.download_manager.list_downloads()
+    downloads = []
+    for path in Path(state.download_dir).iterdir():
+        if path.is_symlink() or not path.is_file() or path.suffix in {".part", ".crdownload", ".tmp"}:
+            continue
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            continue
+        downloads.append(dict(filename=path.name, size_bytes=info.st_size, modified=info.st_mtime))
+    return sorted(downloads, key=lambda item: item["modified"], reverse=True)[:100]
 
 
 @app.get("/api/settings", response_model=SettingsResponse)
@@ -617,20 +623,7 @@ def submit_remote_task(req: RemoteTaskRequest, request: Request, bg: BackgroundT
     if device.get("status") != "online":
         raise HTTPException(status_code=503, detail="Paired device is currently offline")
 
-    task_id = str(uuid.uuid4())
-    state.active_tasks[task_id] = {
-        "task_id": task_id,
-        "instruction": req.instruction,
-        "status": "queued",
-        "current_step": 0,
-        "total_steps": 0,
-        "steps": [],
-        "result": None,
-        "error": None,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "source": "remote_dashboard",
-        "actor": user.get("sub", "remote_user"),
-    }
+    task_id = execution.enqueue(req.instruction, source="remote_dashboard", actor=user.get("sub", "remote_user"))
 
     state.audit_logger.log("REMOTE_TASK_DISPATCHED", user.get("sub", "remote"), client_ip, True, {
         "task_id": task_id,
@@ -639,7 +632,7 @@ def submit_remote_task(req: RemoteTaskRequest, request: Request, bg: BackgroundT
     })
 
     if req.auto_execute:
-        bg.add_task(_run_task_background, task_id, req.instruction)
+        bg.add_task(execution.execute, task_id)
 
     return RemoteTaskResponse(
         task_id=task_id,

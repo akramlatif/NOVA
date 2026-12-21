@@ -1,5 +1,7 @@
 # NOVA — Backup and Recovery Guide (v1.0.0)
 
+> For 2.0, see [storage locations and SQLite backup guidance](NOVA_2.md#database-backups). The examples below refer to version 1.0.
+
 This document describes how to safely back up, restore, and maintain NOVA's persistent memory, task ledger, and configuration.
 
 ---

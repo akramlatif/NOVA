@@ -77,12 +77,12 @@ class VoiceController:
         finally:
             self._is_speaking = False
 
-    def listen(self, timeout: float = 5.0, phrase_time_limit: float = 10.0) -> Dict[str, Any]:
+    def listen(self, timeout: float = 5.0, phrase_time_limit: float = 10.0, adjust_noise: bool = True) -> Dict[str, Any]:
         """Capture microphone speech and transcribe to text with status indicators."""
         self._is_listening = True
         self._is_recording = True
         try:
-            result = self.stt.listen_from_microphone(timeout=timeout, phrase_time_limit=phrase_time_limit)
+            result = self.stt.listen_from_microphone(timeout=timeout, phrase_time_limit=phrase_time_limit, adjust_noise=adjust_noise)
             return result
         finally:
             self._is_recording = False

@@ -1,15 +1,15 @@
-# ==============================================================================
+﻿# ==============================================================================
 # NOVA — Ollama setup helper (Phase 1, Task 3)
 # ------------------------------------------------------------------------------
 # Purpose:
 #   1. Installs Ollama via winget if it is not already present.
-#   2. Sets OLLAMA_MODELS so model weights are stored on D:\NOVA\models
-#      (per the rule: keep AI models on D:, not C:).
+#   2. Sets OLLAMA_MODELS so model weights are stored on E:\3rd Semester\Projects\NOVA\models
+#      (per the rule: keep AI models on E:, not C:).
 #   3. Verifies the Ollama service responds.
 #   4. Recommends a model sized to detected RAM — and REFUSES to download
 #      anything if storage or RAM headroom is insufficient.
 #
-# Usage (PowerShell, from D:\NOVA, as needed):
+# Usage (PowerShell, from E:\3rd Semester\Projects\NOVA, as needed):
 #   powershell -ExecutionPolicy Bypass -File scripts\setup_ollama.ps1
 #
 # Safety:
@@ -65,8 +65,8 @@ else {
     Write-Ok "Ollama installed."
 }
 
-# ------------------------------------------------------------------ 2. model storage on D:
-Write-Step "Step 2/4: Configuring model storage on D: ..."
+# ------------------------------------------------------------------ 2. model storage on E:
+Write-Step "Step 2/4: Configuring model storage on E: ..."
 
 if (-not (Test-Path $ModelsDir)) {
     New-Item -ItemType Directory -Path $ModelsDir -Force | Out-Null
@@ -133,5 +133,5 @@ Write-Host ""
 Write-Host "        When you are ready (Phase 2), download it with:"
 Write-Host "            ollama pull llama3.2:3b"
 Write-Host "        Expect roughly 5-15 minutes on an HDD connection — the download"
-Write-Host "        is one-time; after that it loads from D:\NOVA\models."
+Write-Host "        is one-time; after that it loads from E:\3rd Semester\Projects\NOVA\models."
 exit 0

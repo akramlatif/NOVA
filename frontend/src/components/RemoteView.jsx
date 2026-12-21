@@ -29,13 +29,13 @@ export default function RemoteView({ onNotify }) {
   // Auth State
   const [currentUser, setCurrentUser] = useState(null);
   const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('nova1234');
+  const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
     fetchDevices();
     checkCurrentUser();
-    const interval = setInterval(fetchDevices, 4000);
+    const interval = setInterval(() => !document.hidden && fetchDevices(), 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -126,7 +126,7 @@ export default function RemoteView({ onNotify }) {
     <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
       <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Web Dashboard & Secure Remote Access</h1>
+          <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Connected devices</h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
             Forward remote instructions from phones or secondary browsers to your paired Windows PC.
           </p>

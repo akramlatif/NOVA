@@ -35,6 +35,10 @@ class ConversationStore:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
+        # Local E-drive databases. Append commits instead of rewriting a rollback
+        # journal per status/message. Keep committed writes durable on power loss.
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
 
@@ -131,11 +135,11 @@ class ConversationStore:
             raise KeyError(f"Unknown conversation: {conversation_id}")
 
         rows = self._conn.execute(
-            "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id ASC",
-            (conversation_id,),
+            "SELECT role, content FROM messages WHERE conversation_id = ? ORDER BY id DESC LIMIT ?",
+            (conversation_id, max_turns),
         ).fetchall()
 
-        messages = [ChatMessage(role=r["role"], content=r["content"]) for r in rows]
+        messages = [ChatMessage(role=r["role"], content=r["content"]) for r in reversed(rows)]
 
         # Limit 1: most recent N messages
         if len(messages) > max_turns:

@@ -97,7 +97,7 @@ class VoiceConversationFlow:
         conv_id = conversation_id or self.engine.store.new_conversation()
         nova_resp: NovaResponse = self.engine.chat(conv_id, user_command)
 
-        response_text = nova_resp.user_message or "Understood."
+        response_text = nova_resp.display_text()
         action_executed = False
         plan_summary = None
 
@@ -107,11 +107,11 @@ class VoiceConversationFlow:
                 plan = self.planner.plan(user_command)
                 if plan.steps:
                     self.orchestrator.submit(plan)
-                    if not plan.requires_approval:
+                    if not plan.requires_approval and not nova_resp.requires_confirmation:
                         exec_result = self.orchestrator.run(plan.task_id)
-                        action_executed = True
+                        action_executed = exec_result.status.value == "completed"
                         plan_summary = f"Executed {len(plan.steps)} steps: {exec_result.status.value}"
-                        response_text = f"I have completed your request: {plan.intent_summary}."
+                        response_text = exec_result.summary or f"Task status: {exec_result.status.value}."
                     else:
                         response_text = f"This action requires your confirmation before proceeding: {plan.intent_summary}."
             except Exception as e:

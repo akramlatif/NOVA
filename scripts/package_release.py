@@ -1,7 +1,7 @@
-"""NOVA — Production Release Packager (v1.0.0).
+"""NOVA — Production Release Packager (v2.0.0).
 
 Generates a standalone, clean release distribution zip archive for Windows:
-`dist/NOVA-v1.0.0-windows-x64.zip`
+`dist/NOVA-v2.0.0-windows-x64.zip`
 """
 
 import os
@@ -10,7 +10,7 @@ import shutil
 import zipfile
 from pathlib import Path
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DIST_DIR = PROJECT_ROOT / "dist"
 ARCHIVE_NAME = f"NOVA-v{VERSION}-windows-x64.zip"

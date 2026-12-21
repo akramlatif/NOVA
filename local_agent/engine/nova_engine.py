@@ -117,14 +117,7 @@ class NovaEngine:
         return self.provider.is_available()
 
     # ------------------------------------------------------------------ main entry
-    def chat(self, conversation_id: str, user_message: str) -> NovaResponse:
-        """Process one user message. Returns a VALIDATED NovaResponse.
-
-        Raises LLMError subclasses for connection/timeout/model failures —
-        callers surface those as NOVA status, not crashes.
-        """
-        message = ChatMessage(role="user", content=user_message)
-
+    def _context(self, conversation_id: str, user_message: str):
         # 1. Load context (with limits) and assemble the LLM request
         history = self.store.load_history(conversation_id)
 
@@ -137,9 +130,19 @@ class NovaEngine:
         if memory_context:
             effective_system_prompt = f"{self.system_prompt}\n\n{memory_context}"
 
-        context = ConversationStore.build_context(
+        return ConversationStore.build_context(
             effective_system_prompt, history, user_message
         )
+
+    def chat(self, conversation_id: str, user_message: str) -> NovaResponse:
+        """Process one user message. Returns a VALIDATED NovaResponse.
+
+        Raises LLMError subclasses for connection/timeout/model failures —
+        callers surface those as NOVA status, not crashes.
+        """
+        message = ChatMessage(role="user", content=user_message)
+
+        context = self._context(conversation_id, user_message)
 
         # 2. Ask the local model for a STRUCTURED response
         prompt_text = (
@@ -149,7 +152,7 @@ class NovaEngine:
             "user_message (the user's text), "
             "detected_intent (one of \"chat\", \"question\", \"action\", "
             '"ambiguous", "unknown"), '
-            "requested_action (string or null), "
+            "requested_action (write your complete answer here for conversation or questions, otherwise describe the proposed action), "
             "required_tools (array of strings), "
             "execution_plan (array of step strings), "
             "requires_confirmation (boolean, true for sensitive actions)."
@@ -168,7 +171,7 @@ class NovaEngine:
         # 4. Persist the exchange
         self.store.append_message(conversation_id, message)
         self.store.append_message(
-            conversation_id, ChatMessage(role="assistant", content=raw)
+            conversation_id, ChatMessage(role="assistant", content=response.display_text())
         )
 
         return response
@@ -180,10 +183,7 @@ class NovaEngine:
         Returns an iterator of text chunks. Structure validation happens on
         the assembled text at the end — streaming is for UX, not semantics.
         """
-        history = self.store.load_history(conversation_id)
-        context = ConversationStore.build_context(
-            self.system_prompt, history, user_message
-        )
+        context = self._context(conversation_id, user_message)
         collected: list[str] = []
         for chunk in self.provider.generate_stream(context):
             collected.append(chunk)

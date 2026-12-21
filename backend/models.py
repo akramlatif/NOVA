@@ -1,13 +1,17 @@
 """Pydantic schemas for the NOVA FastAPI backend."""
 
 from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, Field
+from local_agent.memory.schema import MemoryCategory
+from pydantic import BaseModel, Field, StringConstraints
+from typing import Annotated
+
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class HealthResponse(BaseModel):
     status: str = "ok"
     app: str = "NOVA"
-    version: str = "1.0.0"
+    version: str = "2.0.0"
     ollama_ready: bool = False
 
 
@@ -24,7 +28,7 @@ class SystemStatusResponse(BaseModel):
 
 class ChatRequest(BaseModel):
     conversation_id: Optional[str] = None
-    message: str
+    message: NonBlank
     speak_response: bool = False
 
 
@@ -59,7 +63,7 @@ class MessageModel(BaseModel):
 
 
 class TaskSubmitRequest(BaseModel):
-    instruction: str
+    instruction: NonBlank
     conversation_id: Optional[str] = None
     auto_execute: bool = True
 
@@ -90,10 +94,10 @@ class ApprovalDecisionRequest(BaseModel):
 
 
 class MemoryEntryRequest(BaseModel):
-    category: str = "general"
+    category: MemoryCategory = MemoryCategory.FACT
     key: str
     content: str
-    confidence: float = 1.0
+    confidence: float = Field(1.0, ge=0, le=1)
 
 
 class PreferenceRequest(BaseModel):
@@ -109,7 +113,7 @@ class SpeakRequest(BaseModel):
 
 
 class ListenRequest(BaseModel):
-    duration: float = 5.0
+    duration: float = Field(5.0, gt=0, le=30)
     adjust_noise: bool = False
 
 
