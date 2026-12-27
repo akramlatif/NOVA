@@ -31,7 +31,9 @@ async function request(endpoint, options = {}) {
     const res = await fetch(url, { ...options, headers });
     if (!res.ok) {
       const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.detail || `HTTP Error ${res.status}: ${res.statusText}`);
+      const error = new Error(errData.detail || `HTTP Error ${res.status}: ${res.statusText}`);
+      error.status = res.status;
+      throw error;
     }
     return await res.json();
   } catch (err) {

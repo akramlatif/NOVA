@@ -92,7 +92,14 @@ def require_auth(credentials: Optional[HTTPAuthorizationCredentials] = Depends(s
             detail="Missing authentication credentials",
         )
     payload = state.token_manager.verify_token(credentials.credentials)
-    if not payload:
+    if payload and payload.get("role") == "user":
+        account = state.accounts.lookup(payload["sub"])
+        if not account or account["account_id"] != payload.get("account_id"):
+            payload = None
+    if payload and payload.get("role") == "paired_device":
+        if not state.device_manager.get_device(payload["sub"]):
+            payload = None
+    if not payload or payload.get("role") not in {"user", "paired_device"}:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid, expired, or tampered access token",
@@ -517,44 +524,40 @@ def register_user(req: RegisterRequest, request: Request):
     """Register a new dashboard user account."""
     check_rate_limit(request)
     client_ip = get_client_ip(request)
-    if req.username in state.users:
-        state.audit_logger.log("REGISTER_FAILED", req.username, client_ip, False, {"reason": "username_taken"})
+    if not request.client or client_ip not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="Create accounts on the NOVA computer")
+    username = req.username.strip()
+    if not 1 <= len(username) <= 64 or not username.isprintable():
+        raise HTTPException(status_code=400, detail="Use a username of 1 to 64 printable characters")
+    if not 12 <= len(req.password) <= 256 or not req.password.strip():
+        raise HTTPException(status_code=400, detail="Use a password of 12 to 256 characters")
+
+    account_id = state.accounts.register(username, state.password_hasher.hash_password(req.password))
+    if not account_id:
+        state.audit_logger.log("REGISTER_FAILED", username, client_ip, False, {"reason": "username_taken"})
         raise HTTPException(status_code=400, detail="Username already exists")
+    state.audit_logger.log("REGISTER_SUCCESS", username, client_ip, True)
+    return dashboard_session(username, account_id)
 
-    state.users[req.username] = {
-        "username": req.username,
-        "password_hash": state.password_hasher.hash_password(req.password),
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    state.audit_logger.log("REGISTER_SUCCESS", req.username, client_ip, True)
 
-    token = state.token_manager.create_token({"sub": req.username, "role": "user"})
-    return LoginResponse(
-        access_token=token,
-        token_type="bearer",
-        expires_in=3600,
-        username=req.username,
-    )
+def dashboard_session(username: str, account_id: str) -> LoginResponse:
+    token = state.token_manager.create_token({"sub": username, "role": "user", "account_id": account_id})
+    return LoginResponse(access_token=token, token_type="bearer", expires_in=3600, username=username)
 
 
 @app.post("/api/auth/login", response_model=LoginResponse)
 def login_user(req: LoginRequest, request: Request):
-    """Authenticate user credentials and return short-lived access token."""
+    """Authenticate against the local dashboard account store."""
     check_rate_limit(request)
     client_ip = get_client_ip(request)
-    user = state.users.get(req.username)
-    if not user or not state.password_hasher.verify_password(req.password, user["password_hash"]):
-        state.audit_logger.log("LOGIN_FAILED", req.username, client_ip, False)
+    username = req.username.strip()
+    user = state.accounts.lookup(username)
+    if not user or len(req.password) > 256 or not state.password_hasher.verify_password(req.password, user["password_hash"]):
+        state.audit_logger.log("LOGIN_FAILED", username, client_ip, False)
         raise HTTPException(status_code=401, detail="Invalid username or password")
 
-    state.audit_logger.log("LOGIN_SUCCESS", req.username, client_ip, True)
-    token = state.token_manager.create_token({"sub": req.username, "role": "user"})
-    return LoginResponse(
-        access_token=token,
-        token_type="bearer",
-        expires_in=3600,
-        username=req.username,
-    )
+    state.audit_logger.log("LOGIN_SUCCESS", username, client_ip, True)
+    return dashboard_session(username, user["account_id"])
 
 
 @app.get("/api/auth/me")
@@ -568,9 +571,11 @@ def get_current_user(user: Dict[str, Any] = Depends(require_auth)):
 # ---------------------------------------------------------------------------
 
 @app.post("/api/devices/pair/request", response_model=PairingCodeResponse)
-def request_pairing_code(request: Request):
+def request_pairing_code(request: Request, user: Dict[str, Any] = Depends(require_auth)):
     """Generate a temporary 5-minute pairing code on the Windows machine."""
     check_rate_limit(request)
+    if user["role"] != "user" or not request.client or request.client.host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="Sign in on the NOVA computer to issue a pairing code")
     code = state.device_manager.generate_pairing_code(device_name="Windows 11 PC")
     return PairingCodeResponse(
         code=code,

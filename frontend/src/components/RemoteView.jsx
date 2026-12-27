@@ -20,6 +20,7 @@ import { api, setAuthToken, getAuthToken } from '../api';
 export default function RemoteView({ onNotify }) {
   const [devices, setDevices] = useState([]);
   const [pairingCode, setPairingCode] = useState(null);
+  const [issuing, setIssuing] = useState(false);
   const [inputCode, setInputCode] = useState('');
   const [remoteCommand, setRemoteCommand] = useState('');
   const [selectedDevice, setSelectedDevice] = useState('local-agent-win11');
@@ -28,7 +29,8 @@ export default function RemoteView({ onNotify }) {
 
   // Auth State
   const [currentUser, setCurrentUser] = useState(null);
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
+  const [registering, setRegistering] = useState(false);
   const [password, setPassword] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
@@ -38,6 +40,12 @@ export default function RemoteView({ onNotify }) {
     const interval = setInterval(() => !document.hidden && fetchDevices(), 4000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!pairingCode) return;
+    const timeout = setTimeout(() => setPairingCode(null), pairingCode.expires_in_seconds * 1000);
+    return () => clearTimeout(timeout);
+  }, [pairingCode]);
 
   const fetchDevices = async () => {
     try {
@@ -53,8 +61,9 @@ export default function RemoteView({ onNotify }) {
     if (!token) return;
     try {
       const user = await api.getMe();
-      setCurrentUser(user);
-    } catch {
+      if (token === getAuthToken()) setCurrentUser(user);
+    } catch (error) {
+      if (error.status !== 401 || token !== getAuthToken()) return;
       setAuthToken(null);
       setCurrentUser(null);
     }
@@ -62,11 +71,15 @@ export default function RemoteView({ onNotify }) {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    if (authLoading || !username.trim() || !password.trim()) return;
     setAuthLoading(true);
     try {
-      const res = await api.login(username, password);
+      const submit = registering ? api.register : api.login;
+      const res = await submit(username.trim(), password);
+      setPassword('');
+      setRegistering(false);
       setAuthToken(res.access_token);
-      setCurrentUser({ username: res.username });
+      setCurrentUser({ username: res.username, role: 'user' });
       onNotify(`Logged in as ${res.username}`, 'success');
     } catch (err) {
       onNotify(err.message || 'Login failed', 'error');
@@ -77,17 +90,25 @@ export default function RemoteView({ onNotify }) {
 
   const handleLogout = () => {
     setAuthToken(null);
+    setPairingCode(null);
+    setPassword('');
     setCurrentUser(null);
     onNotify('Logged out from dashboard', 'info');
   };
 
   const handleRequestPairingCode = async () => {
+    const token = getAuthToken();
+    if (issuing || !token || currentUser?.role !== 'user') return;
+    setIssuing(true);
     try {
       const res = await api.requestPairingCode();
-      setPairingCode(res.code);
-      onNotify(`Generated pairing code: ${res.code}`, 'success');
+      if (token === getAuthToken()) setPairingCode(res);
     } catch (err) {
-      onNotify('Failed to generate pairing code', 'error');
+      if (token !== getAuthToken()) return;
+      if (err.status === 401) handleLogout();
+      onNotify(err.message || 'Failed to generate pairing code', 'error');
+    } finally {
+      setIssuing(false);
     }
   };
 
@@ -97,6 +118,7 @@ export default function RemoteView({ onNotify }) {
     try {
       const res = await api.confirmPairing(inputCode);
       setAuthToken(res.access_token);
+      setPairingCode(null);
       setInputCode('');
       onNotify(`Paired successfully with ${res.device_name}!`, 'success');
       fetchDevices();
@@ -116,15 +138,20 @@ export default function RemoteView({ onNotify }) {
       setRemoteCommand('');
       onNotify('Remote task forwarded to paired Windows PC', 'success');
     } catch (err) {
-      onNotify(err.message || 'Remote dispatch failed (Check login or device online status)', 'error');
+      if (err.status === 401) {
+        setAuthToken(null);
+        setPairingCode(null);
+        setCurrentUser(null);
+        onNotify('Session expired. Sign in again to send your draft.', 'warning');
+      } else onNotify(err.message || 'Remote dispatch failed', 'error');
     } finally {
       setDispatching(false);
     }
   };
 
   return (
-    <div style={{ flex: 1, padding: '24px 32px', overflowY: 'auto' }}>
-      <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+    <div style={{ flex: 1, padding: 'clamp(12px, 3vw, 32px)', overflowY: 'auto' }}>
+      <div style={{ marginBottom: '24px', display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
         <div>
           <h1 style={{ fontSize: '20px', fontWeight: 700 }}>Connected devices</h1>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -157,7 +184,7 @@ export default function RemoteView({ onNotify }) {
           ) : (
             <div style={{ fontSize: '12px', color: 'var(--accent-amber)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Lock size={14} />
-              <span>Dashboard is locked. Login below to execute remote tasks.</span>
+              <span>Sign in to send remote tasks.</span>
             </div>
           )}
         </div>
@@ -175,22 +202,30 @@ export default function RemoteView({ onNotify }) {
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
             <Lock size={18} color="var(--accent-cyan)" />
-            <h2 style={{ fontSize: '15px', fontWeight: 600 }}>Authenticate Web Session</h2>
+            <h2 style={{ fontSize: '15px', fontWeight: 600 }}>{registering ? 'Create a local account' : 'Dashboard sign in'}</h2>
           </div>
+          {registering && <p id="signup-help" style={{ fontSize: '13px', marginBottom: '12px' }}>
+            Create your account on the NOVA computer. Use 12 to 256 characters for the password.
+          </p>}
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div>
-              <label style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Username</label>
+              <label htmlFor="dashboard-username" style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Username</label>
               <input
                 type="text"
+                id="dashboard-username" autoComplete="username" maxLength={64} required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 style={{ width: '100%', fontSize: '13px' }}
               />
             </div>
             <div>
-              <label style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Password</label>
+              <label htmlFor="dashboard-password" style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Password</label>
               <input
                 type="password"
+                id="dashboard-password" required maxLength={256}
+                minLength={registering ? 12 : undefined}
+                autoComplete={registering ? 'new-password' : 'current-password'}
+                aria-describedby={registering ? 'signup-help' : undefined}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 style={{ width: '100%', fontSize: '13px' }}
@@ -198,17 +233,23 @@ export default function RemoteView({ onNotify }) {
             </div>
             <button
               type="submit"
-              disabled={authLoading}
+              disabled={authLoading || !username.trim() || !password.trim()}
               style={{
                 padding: '10px',
                 borderRadius: '8px',
                 backgroundColor: 'var(--accent-cyan)',
-                color: '#fff',
+                color: '#0f2520',
                 fontSize: '13px',
                 fontWeight: 600,
               }}
             >
-              {authLoading ? 'Verifying...' : 'Sign In & Unlock Remote Execution'}
+              {authLoading ? 'Please wait...' : registering ? 'Create account' : 'Sign in'}
+            </button>
+            <button type="button" disabled={authLoading} onClick={() => {
+              setPassword('');
+              setRegistering(value => !value);
+            }}>
+              {registering ? 'Back to sign in' : 'Create a local account'}
             </button>
           </form>
         </div>
@@ -316,7 +357,7 @@ export default function RemoteView({ onNotify }) {
       </div>
 
       {/* Device Pairing Section (Two Columns) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px', marginBottom: '28px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '20px', marginBottom: '28px' }}>
         {/* Generate Code on PC */}
         <div style={{
           backgroundColor: 'var(--bg-secondary)',
@@ -329,10 +370,11 @@ export default function RemoteView({ onNotify }) {
             <h2 style={{ fontSize: '15px', fontWeight: 600 }}>Pair This Windows Computer</h2>
           </div>
           <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.5, marginBottom: '16px' }}>
-            Generate a secure, single-use 5-minute pairing code to connect your phone or remote web dashboard.
+            Sign in on the NOVA computer to issue a single-use code. It expires in five minutes.
           </p>
 
           <button
+            disabled={issuing || currentUser?.role !== 'user'}
             onClick={handleRequestPairingCode}
             style={{
               padding: '8px 16px',
@@ -360,14 +402,14 @@ export default function RemoteView({ onNotify }) {
                 Your Pairing Code (Valid 5 mins)
               </div>
               <div style={{
-                fontSize: '26px',
+                fontSize: 'clamp(16px, 5vw, 24px)',
                 fontWeight: 800,
-                letterSpacing: '0.15em',
+                letterSpacing: '0.06em',
                 color: 'var(--accent-cyan)',
                 margin: '8px 0',
                 fontFamily: 'var(--font-mono)',
               }}>
-                {pairingCode}
+                {pairingCode.code}
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
                 Enter this code on your mobile dashboard to establish secure pairing.
@@ -391,14 +433,14 @@ export default function RemoteView({ onNotify }) {
             If you are accessing this dashboard from another device, enter the code shown on your laptop.
           </p>
 
-          <form onSubmit={handleConfirmPairing} style={{ display: 'flex', gap: '10px' }}>
+          <form onSubmit={handleConfirmPairing} style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
             <input
               type="text"
               value={inputCode}
               onChange={(e) => setInputCode(e.target.value.toUpperCase())}
-              placeholder="e.g. NOVA-7829"
+              aria-label="Pairing code" placeholder="NOVA-1234ABCD"
               style={{
-                flex: 1,
+                flex: '1 1 150px', minWidth: 0,
                 fontSize: '13.5px',
                 letterSpacing: '0.05em',
                 textTransform: 'uppercase',
@@ -412,7 +454,7 @@ export default function RemoteView({ onNotify }) {
                 padding: '8px 16px',
                 borderRadius: '8px',
                 backgroundColor: 'var(--accent-blue)',
-                color: '#fff',
+                color: '#0f2520',
                 fontSize: '13px',
                 fontWeight: 600,
               }}

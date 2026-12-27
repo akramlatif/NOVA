@@ -18,6 +18,7 @@ from local_agent.tasks.memory_tools import register_memory_tools
 from local_agent.voice.controller import VoiceController
 from local_agent.system.monitor import SystemMonitor
 from local_agent.browser.downloads import DownloadManager
+from backend.accounts import DashboardAccounts
 from backend.auth import TokenManager, PasswordHasher, RateLimiter, AuditLogger, _get_server_secret
 from backend.remote import DeviceManager
 from backend.ws_manager import ws_hub
@@ -81,14 +82,7 @@ class AppState:
         self.device_manager = DeviceManager(self.token_manager, self.audit_logger)
         self.ws_hub = ws_hub
 
-        # User accounts (default local user seeded for pairing and dashboard login)
-        self.users: Dict[str, Dict[str, Any]] = {
-            "admin": {
-                "username": "admin",
-                "password_hash": self.password_hasher.hash_password("nova1234"),
-                "created_at": datetime.now(timezone.utc).isoformat(),
-            }
-        }
+        self.accounts = DashboardAccounts(self.data_dir / "dashboard.db")
 
         # Active Tasks & Approvals in-memory registry
         self.active_tasks: Dict[str, Dict[str, Any]] = {}

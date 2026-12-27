@@ -16,6 +16,7 @@ export default function App() {
   const [systemStatus, setSystemStatus] = useState(null);
   const [pendingApprovals, setPendingApprovals] = useState([]);
 
+  const [drafts, setDrafts] = useState(() => new Map());
   const [session, setSession] = useState(0);
   const [notification, setNotification] = useState(null);
 
@@ -65,6 +66,11 @@ export default function App() {
   };
 
   const handleResetConversation = () => {
+    setDrafts(old => {
+      const next = new Map(old);
+      next.delete(null);
+      return next;
+    });
     setSession(value => value + 1);
     setActiveConversationId(null);
     setCurrentView('chat');
@@ -104,7 +110,7 @@ export default function App() {
       <main style={{ flex: 1, height: '100%', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
         <React.Suspense fallback={<p role="status">Loading view...</p>}>
         {currentView === 'chat' && (
-          <ChatView key={session}
+          <ChatView key={session} drafts={drafts} setDrafts={setDrafts}
             openTasks={() => setCurrentView("tasks")}
             conversations={conversations}
             activeConversationId={activeConversationId}

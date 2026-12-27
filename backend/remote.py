@@ -3,6 +3,7 @@
 import time
 import uuid
 import secrets
+from threading import Lock
 import logging
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -21,6 +22,7 @@ class DeviceManager:
         self.audit_logger = audit_logger
 
         # Ephemeral active pairing codes: code -> {expires_at, device_id, device_name}
+        self._code_lock = Lock()
         self.pending_pairing_codes: Dict[str, Dict[str, Any]] = {}
 
         # Registered paired devices: device_id -> device dict
@@ -41,40 +43,30 @@ class DeviceManager:
         }
 
     def generate_pairing_code(self, device_id: Optional[str] = None, device_name: str = "Windows PC") -> str:
-        """Generate a cryptographically random 6-character pairing code with 5-min TTL."""
-        # Clean expired codes
-        now = time.time()
-        self.pending_pairing_codes = {
-            c: info for c, info in self.pending_pairing_codes.items() if info["expires_at"] > now
-        }
-
-        # Format: NOVA-XXXX (e.g. NOVA-7829)
-        random_suffix = secrets.randbelow(9000) + 1000
-        code = f"NOVA-{random_suffix}"
-
-        dev_id = device_id or str(uuid.uuid4())
-        self.pending_pairing_codes[code] = {
-            "code": code,
-            "device_id": dev_id,
-            "device_name": device_name,
-            "created_at": now,
-            "expires_at": now + PAIRING_CODE_TTL_SECONDS,
-        }
-        return code
+        """Generate a five-minute code and reserve its device identity."""
+        with self._code_lock:
+            now = time.time()
+            self.pending_pairing_codes = {
+                c: info for c, info in self.pending_pairing_codes.items() if info["expires_at"] > now
+            }
+            code = "NOVA-" + secrets.token_hex(4).upper()
+            while code in self.pending_pairing_codes:
+                code = "NOVA-" + secrets.token_hex(4).upper()
+            self.pending_pairing_codes[code] = {
+                "device_id": device_id or str(uuid.uuid4()),
+                "device_name": device_name,
+                "expires_at": now + PAIRING_CODE_TTL_SECONDS,
+            }
+            return code
 
     def confirm_pairing(self, code: str, client_ip: str) -> Optional[Tuple[Dict[str, Any], str]]:
-        """Validate pairing code, register device, and return device info + auth token."""
-        now = time.time()
-        code_upper = code.strip().upper()
-
-        if code_upper not in self.pending_pairing_codes:
-            self.audit_logger.log("DEVICE_PAIR_FAILED", "unknown", client_ip, False, {"code": code_upper, "reason": "invalid_code"})
-            return None
-
-        info = self.pending_pairing_codes[code_upper]
-        if info["expires_at"] < now:
-            del self.pending_pairing_codes[code_upper]
-            self.audit_logger.log("DEVICE_PAIR_FAILED", "unknown", client_ip, False, {"code": code_upper, "reason": "code_expired"})
+        """Consume a code exactly once, even across simultaneous requests."""
+        with self._code_lock:
+            info = self.pending_pairing_codes.pop(code.strip().upper(), None)
+            now = time.time()
+        if not info or info["expires_at"] <= now:
+            reason = "code_expired" if info else "invalid_code"
+            self.audit_logger.log("DEVICE_PAIR_FAILED", "unknown", client_ip, False, {"reason": reason})
             return None
 
         dev_id = info["device_id"]
@@ -93,7 +85,6 @@ class DeviceManager:
             "capabilities": ["desktop_automation", "browser_automation", "filesystem", "system_monitor"],
         }
         self.paired_devices[dev_id] = device_entry
-        del self.pending_pairing_codes[code_upper]
 
         # Issue short-lived access token for the paired device
         token = self.token_manager.create_token({

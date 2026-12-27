@@ -219,9 +219,14 @@ def test_scenario_d_system_ram_and_disk_monitoring():
 # ---------------------------------------------------------------------------
 # Scenario E: "From my phone, ask NOVA to download a file on my paired Windows laptop."
 # ---------------------------------------------------------------------------
-def test_scenario_e_remote_phone_pairing_and_download_task():
+def test_scenario_e_remote_phone_pairing_and_download_task(tmp_path, monkeypatch):
     """Scenario E: Remote phone pairs with laptop, submits download task, laptop receives."""
-    client = TestClient(app)
+    from backend.accounts import DashboardAccounts
+
+    monkeypatch.setattr(state, "accounts", DashboardAccounts(tmp_path / "dashboard.db"))
+    client = TestClient(app, client=("127.0.0.1", 50000))
+    signup = client.post("/api/auth/register", json={"username": "local", "password": "test passphrase"})
+    headers = {"Authorization": "Bearer " + signup.json()["access_token"]}
 
     # 0. Refresh the local device heartbeat so it's considered "online"
     #    (During long test suite runs the initial last_seen drifts past the
@@ -230,7 +235,7 @@ def test_scenario_e_remote_phone_pairing_and_download_task():
     assert hb.status_code == 200
 
     # 1. Windows PC generates temporary pairing code
-    pair_req = client.post("/api/devices/pair/request", headers={"X-Forwarded-For": "127.0.0.1"})
+    pair_req = client.post("/api/devices/pair/request", headers=headers)
     assert pair_req.status_code == 200
     pairing_code = pair_req.json()["code"]
     assert pairing_code.startswith("NOVA-")

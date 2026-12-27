@@ -6,6 +6,8 @@ and through a web interface — with explicit permissions and security from day 
 
 > **NOVA 2.0.0** | [Phases 13-20 and verification](docs/NOVA_2.md)
 
+**Dashboard upgrade** — Open **Devices → Create a local account** on the NOVA computer. The shared default login has been removed. [Account setup and draft behavior](docs/NOVA_2.md#dashboard-accounts-and-pairing)
+
 ## What NOVA is being built to do (eventually)
 
 Understand natural-language instructions · plan multi-step tasks · open and

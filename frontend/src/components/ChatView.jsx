@@ -11,12 +11,22 @@ function readable(message) {
 }
 
 export default function ChatView({ conversations, activeConversationId: id, setActiveConversationId: select,
-  refreshConversations, onNotify, openTasks }) {
+  refreshConversations, onNotify, openTasks, drafts, setDrafts }) {
   const [messages, setMessages] = useState([]);
-  const [draft, setDraft] = useState('');
   const [mode, setMode] = useState('chat');
   const [busy, setBusy] = useState('');
   const [speak, setSpeak] = useState(false);
+  const draft = drafts.get(id)?.[mode] || '';
+  function setDraft(value) {
+    setDrafts(old => {
+      const next = new Map(old);
+      const entry = { ...old.get(id) };
+      entry[mode] = typeof value === 'function' ? value(entry[mode] || '') : value;
+      if (entry.chat || entry.task) next.set(id, entry);
+      else next.delete(id);
+      return next;
+    });
+  }
   const end = useRef(null);
   const current = useRef(id);
   useEffect(() => {
@@ -26,6 +36,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
 
   useEffect(() => {
     let live = true;
+    setMode('chat');
     setMessages([]);
     if (id) api.getConversation(id).then(data => {
       if (live) setMessages(data.messages);
@@ -43,14 +54,15 @@ export default function ChatView({ conversations, activeConversationId: id, setA
     try {
       if (mode === 'task') {
         await api.submitTask(text);
-        openTasks();
+        setDraft(old => old === draft ? '' : old);
+        if (current.current === id) openTasks();
         return;
       }
       const reply = await api.sendChat(text, id, speak);
+      setDraft(old => old === draft ? '' : old);
       if (current.current === id) {
         select(reply.conversation_id);
         setMessages(old => [...old, { role: 'user', content: text }, { role: 'assistant', content: reply.message }]);
-        setDraft('');
         if (speak && !reply.spoken) onNotify('Speech output unavailable', 'warning');
       }
       await refreshConversations();
@@ -63,6 +75,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
     setBusy('Listening...');
     try {
       const result = await api.voiceListen();
+      if (current.current !== id) return;
       if (result.has_text) setDraft(old => [old, result.transcript].filter(Boolean).join(' '));
       else onNotify('No speech detected', 'warning');
     } catch (error) { onNotify(error.message, 'error'); }
@@ -72,10 +85,17 @@ export default function ChatView({ conversations, activeConversationId: id, setA
   async function remove() {
     if (!window.confirm('Delete this conversation?')) return;
     try {
+      setBusy('Deleting...');
       await api.deleteConversation(id);
-      select(null);
+      setDrafts(old => {
+        const next = new Map(old);
+        next.delete(id);
+        return next;
+      });
+      if (current.current === id) select(null);
       await refreshConversations();
     } catch (error) { onNotify(error.message, 'error'); }
+    finally { setBusy(''); }
   }
 
   return <section className="chat">

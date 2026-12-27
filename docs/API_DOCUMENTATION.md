@@ -12,19 +12,21 @@ Interactive Swagger UI documentation is available locally at:
 All authenticated endpoints require an `Authorization: Bearer <TOKEN>` header.
 
 ### `POST /api/auth/register`
-Create a new user account.
+Create a dashboard account from the NOVA host over loopback. Use a printable username (1 to 64 characters after trimming) and a nonblank password (12 to 256 characters). Duplicate usernames return HTTP 400. Nonlocal clients receive HTTP 403.
 - **Request Body**:
   ```json
   {
     "username": "user",
-    "password": "StrongPassword123!"
+    "password": "<your own passphrase>"
   }
   ```
 - **Response** (200 OK):
   ```json
   {
     "username": "user",
-    "created_at": "2026-11-19T20:00:00Z"
+    "access_token": "<session token>",
+    "token_type": "bearer",
+    "expires_in": 3600
   }
   ```
 
@@ -33,8 +35,8 @@ Authenticate and obtain an access token.
 - **Request Body**:
   ```json
   {
-    "username": "admin",
-    "password": "nova1234"
+    "username": "user",
+    "password": "<your own passphrase>"
   }
   ```
 - **Response** (200 OK):
@@ -114,11 +116,11 @@ Approve a pending sensitive step waiting in `waiting_for_approval` state.
 ## 4. Device Pairing & Remote Access
 
 ### `POST /api/devices/pair/request`
-Generate a temporary 6-character pairing code with a 5-minute TTL on the Windows host.
+Requires a local dashboard user bearer token and a loopback connection. Generates a single-use code valid for five minutes. Missing credentials return HTTP 401. Paired devices and nonlocal clients receive HTTP 403.
 - **Response** (200 OK):
   ```json
   {
-    "code": "NOVA-8492",
+    "code": "NOVA-1234ABCD",
     "expires_in_seconds": 300
   }
   ```
@@ -128,7 +130,7 @@ Pair a remote browser or mobile phone with the host machine using the code.
 - **Request Body**:
   ```json
   {
-    "code": "NOVA-8492",
+    "code": "NOVA-1234ABCD",
     "device_name": "iPhone 15 Pro"
   }
   ```

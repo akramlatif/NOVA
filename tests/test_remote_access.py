@@ -5,13 +5,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import app
+from backend.accounts import DashboardAccounts
 from backend.state import state
 from backend.auth import TokenManager, PasswordHasher, RateLimiter, AuditLogger
 
 
 @pytest.fixture
-def client():
-    return TestClient(app)
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(state, "accounts", DashboardAccounts(tmp_path / "accounts.db"))
+    return TestClient(app, client=("127.0.0.1", 50000))
 
 
 def test_password_hasher():
@@ -73,7 +75,13 @@ def test_auth_registration_and_login_flow(client):
 
 def test_device_pairing_lifecycle(client):
     # 1. Request pairing code from Windows agent
-    req_res = client.post("/api/devices/pair/request")
+    url = "/api/devices/pair/request"
+    assert client.post(url).status_code == 401
+    signup = client.post("/api/auth/register", json={"username": "local", "password": "test passphrase"})
+    headers = {"Authorization": "Bearer " + signup.json()["access_token"]}
+    remote = TestClient(app, client=("192.0.2.9", 50000))
+    assert remote.post(url, headers=headers).status_code == 403
+    req_res = client.post(url, headers=headers)
     assert req_res.status_code == 200
     pair_data = req_res.json()
     code = pair_data["code"]
@@ -87,6 +95,7 @@ def test_device_pairing_lifecycle(client):
     dev_id = confirmed["device_id"]
     token = confirmed["access_token"]
     assert token is not None
+    assert client.post(url, headers={"Authorization": f"Bearer {token}"}).status_code == 403
 
     # 3. List devices shows paired device
     list_res = client.get("/api/devices")
@@ -107,8 +116,7 @@ def test_device_heartbeat(client):
 
 
 def test_remote_task_dispatch(client):
-    # Log in to get auth token
-    login_res = client.post("/api/auth/login", json={"username": "admin", "password": "nova1234"})
+    login_res = client.post("/api/auth/register", json={"username": "test", "password": "local-only-test"})
     token = login_res.json()["access_token"]
 
     # Dispatch remote command (e.g. from phone: "Download report to my laptop")
@@ -159,3 +167,50 @@ async def test_websocket_hub_broadcasting():
     # 4. Disconnect
     manager.disconnect(mock_ws1, "client-1")
     assert "client-1" not in manager.active_connections
+
+def test_no_seeded_admin_or_legacy_sessions(client):
+    assert client.post("/api/auth/login", json={"username": "admin", "password": "nova1234"}).status_code == 401
+    old = state.token_manager.create_token({"sub": "admin", "role": "user"})
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {old}"}).status_code == 401
+
+
+def test_signup_survives_reopen_and_duplicate_cannot_overwrite(client, tmp_path):
+    credentials = {"username": "alice", "password": "a unique passphrase"}
+    signup = client.post("/api/auth/register", json=credentials)
+    assert signup.status_code == 200
+    state.accounts = DashboardAccounts(tmp_path / "accounts.db")
+    duplicate = {"username": " alice ", "password": "a second passphrase"}
+    assert client.post("/api/auth/register", json=duplicate).status_code == 400
+    assert client.post("/api/auth/login", json=duplicate).status_code == 401
+    assert client.post("/api/auth/login", json=credentials).status_code == 200
+    headers = {"Authorization": "Bearer " + signup.json()["access_token"]}
+    assert client.get("/api/auth/me", headers=headers).status_code == 200
+    state.accounts = DashboardAccounts(tmp_path / "replacement.db")
+    client.post("/api/auth/register", json=credentials)
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
+
+
+def test_local_signup_only(client):
+    remote = TestClient(app, client=("192.0.2.10", 50000))
+    data = {"username": "alice", "password": "a unique passphrase"}
+    assert remote.post("/api/auth/register", json=data).status_code == 403
+    for invalid in ({"username": "  "}, {"password": "short"}, {"password": " " * 12}):
+        assert client.post("/api/auth/register", json=data | invalid).status_code == 400
+    assert state.accounts.lookup("alice") is None
+
+def test_single_use_pairing_and_private_audit():
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import Mock
+    from backend.remote import DeviceManager
+
+    audit = Mock()
+    manager = DeviceManager(state.token_manager, audit)
+    code = manager.generate_pairing_code()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: manager.confirm_pairing(code, "127.0.0.1"), range(4)))
+    assert sum(result is not None for result in results) == 1
+    expired = manager.generate_pairing_code()
+    manager.pending_pairing_codes[expired]["expires_at"] = 0
+    assert manager.confirm_pairing(expired, "127.0.0.1") is None
+    assert audit.log.call_count == 5
+    assert all(secret not in str(audit.log.call_args_list) for secret in (code, expired))

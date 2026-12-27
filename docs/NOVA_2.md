@@ -15,7 +15,21 @@ The previous roadmap ended at phase 12. The following phase numbers group the ch
 
 ## Launch
 
-Use **scripts\NOVA_Desktop.bat** from the existing checkout. It starts FastAPI on loopback and opens the installed native build if present, otherwise Edge or the default browser. The web build lives in **frontend\dist**. Keep the API on 127.0.0.1. Local endpoints assume a trusted machine and the original remote module still seeds a default administrator account.
+Use **scripts\NOVA_Desktop.bat** from the existing checkout. It starts FastAPI on loopback and opens the installed native build if present, otherwise Edge or the default browser. The web build lives in **frontend\dist**. Keep the API on 127.0.0.1. Local endpoints assume a trusted machine. Dashboard sign-in does not protect every local API. Do not expose the server or proxy it to an untrusted network.
+
+## Dashboard accounts and pairing
+
+1. Start the updated backend and web build. Open **Devices** on the NOVA computer.
+2. Select **Create a local account**, enter a username and a password of 12 to 256 characters, and select **Create account**. Anyone with local access to the service can register.
+3. To issue a code, sign in locally and choose **Generate Pairing Code**. The code works once and expires after five minutes. The paired session cannot create more codes.
+
+Upgrading removes the old built-in login. Previous in-memory accounts were never saved, so create a new account after upgrading. The database in `NOVA_DATA_DIR/dashboard.db` stores salted password hashes. Accounts survive a restart. Dashboard tokens expire after one hour. Paired device registrations are in memory and must be renewed after a server restart. Logging out clears the browser token but does not revoke an already copied token.
+
+[Desktop account form](screenshots/devices-1280.png) | [Mobile account form](screenshots/devices-390.png)
+
+## Drafts
+
+Chat and task drafts stay separate for each conversation while NOVA is open. Switching to another view keeps unsent text. Selecting another conversation returns to chat mode. Reloading clears drafts, and **New chat** clears the unsaved new conversation. Drafts are held in memory.
 
 For a manually launched Ollama server, open a PowerShell session in NOVA and run the following with Ollama installed.
 
@@ -67,4 +81,4 @@ The browser smoke test uses installed Microsoft Edge with a local fixture server
 
 ## Verification on Windows
 
-The full Python suite passed all 252 tests in 152 seconds with two dependency deprecation warnings. The Vite production build passed. Edge passed the fixture-based UI checks at 1280 and 390 pixels. Windows PowerShell parsed all four project scripts. Live Ollama inference, physical audio devices, pairing with a second device and native Tauri packaging were not verified.
+The full Python suite passed all 256 tests in 105 seconds with two dependency deprecation warnings. The Vite production build passed. Edge registered a test dashboard user and generated a pairing code against a loopback FastAPI server, then signed in again after restarting the server with the same isolated data directory. Edge passed the fixture-based UI checks at 1280 and 390 pixels. Windows PowerShell parsed all four project scripts. Live Ollama inference, physical audio devices, pairing with a second device and native Tauri packaging were not verified.
