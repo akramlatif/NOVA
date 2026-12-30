@@ -43,7 +43,7 @@ tested, and approved.
 ## Project structure
 
 ```
-E:\3rd Semester\Projects\NOVA\
+E:\Projects\NOVA\
 ├── backend\        # FastAPI service                    (Phase 7)
 ├── frontend\       # React web UI                      (Phase 8)
 ├── desktop\        # Tauri desktop shell                (Phase 8)
