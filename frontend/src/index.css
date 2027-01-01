@@ -128,7 +128,21 @@ button.primary:hover { background:#c6c7ff; color:#10112b; }
 .intro h1 span { background:linear-gradient(105deg,#9bdcff,#aba5ff,#e2adff); background-clip:text; color:transparent; }
 h1 { font-weight:500; font-size:clamp(26px,3.5vw,46px); letter-spacing:-.045em; }
 .intro p { margin:12px 0 24px; font-size:15px; }
-.intro button { border:1px solid var(--border-color); margin:4px; }
+.suggestions { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin:32px auto 0; max-width:690px; }
+.suggestions button {
+  display:grid; grid-template-columns:1fr auto; gap:16px; padding:17px; text-align:left;
+  background:linear-gradient(125deg,#222740bf,#151829bf); border:1px solid #323852;
+}
+.suggestions button:hover { border-color:#878cdf; }
+.suggestions svg:first-child { grid-column:1 / -1; color:#a7acff; }
+.suggestions button:nth-child(2) svg:first-child { color:#ffca87; }
+.suggestions button:last-child svg:first-child { color:#78e0d7; }
+.suggestions svg:last-child { color:#939cb8; }
+@media(max-width:900px), (max-height:670px) {
+  .suggestions { grid-template-columns:1fr; gap:7px; max-width:380px; margin-top:14px; }
+  .suggestions button { display:flex; align-items:center; padding:12px 14px; }
+  .suggestions svg:last-child { margin-left:auto; }
+}
 article { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; margin:20px 0; }
 article strong { display:block; font-size:12px; color:var(--accent-cyan); }
 article.user { margin-left:auto; width:fit-content; max-width:85%; background:var(--bg-tertiary); border-radius:18px 18px 4px 18px; padding:12px 18px; }

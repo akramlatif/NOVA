@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowUp, Mic, Trash2, Volume2 } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, CalendarDays, Lightbulb, Mail, Mic, Trash2, Volume2 } from 'lucide-react';
 import NovaOrb from './NovaOrb';
 import { api } from '../api';
+
+const suggestions = [
+  [CalendarDays, 'Plan my day', 'Help me plan my day around these priorities: '],
+  [Lightbulb, 'Explain a concept', 'Explain this concept with a simple example: '],
+  [Mail, 'Draft an email', 'Help me draft an email about '],
+];
 
 function readable(message) {
   if (message.role !== 'assistant') return message.content;
@@ -28,6 +34,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
       return next;
     });
   }
+  const input = useRef(null);
   const end = useRef(null);
   const current = useRef(id);
   useEffect(() => {
@@ -111,9 +118,16 @@ export default function ChatView({ conversations, activeConversationId: id, setA
       {!messages.length && <div className="intro">
         <NovaOrb/>
         <h1>How can I <span>help you?</span></h1>
-        <p>Ask a question or choose Task to use local tools.</p>
-        {['Help me plan my day', 'Explain a concept', 'Draft an email'].map(text =>
-          <button key={text} disabled={!!busy} onClick={() => setDraft(text)}>{text}</button>)}
+        <p>{mode === 'chat' ? 'Ask a question or start with an idea below.' : 'Describe what you want NOVA to do on this computer.'}</p>
+        {mode === 'chat' && <div className="suggestions">
+          {suggestions.map(([Icon, title, prompt]) =>
+            <button key={title} disabled={!!busy} onClick={() => {
+              setDraft(prompt);
+              input.current?.focus();
+            }}>
+              <Icon size={20}/>{title}<ArrowUpRight size={16}/>
+            </button>)}
+        </div>}
       </div>}
       {messages.map((m, i) => <article key={i} className={m.role}>
         <strong>{m.role === 'user' ? 'You' : 'NOVA'}</strong>{readable(m)}
@@ -121,7 +135,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
       {busy && <p>{busy}</p>}<div ref={end}/>
     </div>
     <form onSubmit={send}>
-      <textarea aria-label="Message" disabled={!!busy} rows="3" value={draft} placeholder={mode === 'task' ? 'Describe the task to run...' : 'Message NOVA...'}
+      <textarea ref={input} aria-label="Message" disabled={!!busy} rows="3" value={draft} placeholder={mode === 'task' ? 'Describe the task to run...' : 'Message NOVA...'}
         onChange={e => setDraft(e.target.value)} onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
         }}/>
