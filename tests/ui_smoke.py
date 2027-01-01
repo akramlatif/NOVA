@@ -41,7 +41,17 @@ def main():
             page.route("**/api/**", mock_api)
             page.goto(f"http://127.0.0.1:{server.server_port}")
             page.locator("textarea").wait_for()
+            page.get_by_text("Local service connected").wait_for(state="attached")
+            assert page.locator("aside progress").evaluate_all("bars => bars.map(bar => bar.value)") == [18, 42]
             page.screenshot(path=output / f"nova-{width}.png")
+            page.get_by_role("button", name="Plan my day").click()
+            composer = page.get_by_label("Message", exact=True)
+            assert composer.input_value().startswith("Help me plan my day")
+            assert composer.evaluate("el => el === document.activeElement")
+            page.get_by_label("Mode").select_option("task")
+            assert not page.locator(".suggestions").count()
+            assert composer.input_value() == ""
+            page.get_by_label("Mode").select_option("chat")
             page.set_extra_http_headers({"x-demo-chat": "yes"})
             page.locator("textarea").fill("Hello")
             page.get_by_label("Send", exact=True).click()
