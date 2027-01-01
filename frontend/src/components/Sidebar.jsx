@@ -15,8 +15,14 @@ export default function Sidebar({ currentView, setCurrentView, systemStatus, pen
       <button key={id} aria-current={id === currentView ? 'page' : undefined} onClick={() => setCurrentView(id)}>
         <Icon size={18}/>{label}{id === 'tasks' && pendingApprovalsCount > 0 && <b>{pendingApprovalsCount}</b>}
       </button>)}</nav>
-    <footer>{systemStatus ? 'Local service connected' : 'Service unavailable'}
-      {systemStatus && <p>CPU {Math.round(systemStatus.cpu_percent)}% / RAM {Math.round(systemStatus.ram_percent)}%</p>}
+    <footer>
+      <div className={systemStatus ? 'online' : ''}>
+        {systemStatus ? 'Local service connected' : 'Service unavailable'}
+      </div>
+      {systemStatus && [['CPU', systemStatus.cpu_percent], ['RAM', systemStatus.ram_percent]].map(([label, value]) =>
+        Number.isFinite(value) && <label key={label}>
+          {label}<progress max="100" value={value}/>{Math.round(value)}%
+        </label>)}
     </footer>
   </aside>;
 }
