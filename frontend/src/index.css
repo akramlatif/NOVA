@@ -91,7 +91,6 @@ aside header, aside button, .chat header, .actions { display:flex; align-items:c
 aside header svg { color:#babaff; filter:drop-shadow(0 0 9px #847aff88); }
 aside header small { font-size:11px; background:#21253c; padding:1px 7px; border-radius:6px; }
 aside header { padding:4px 8px; font-size:20px; font-weight:700; letter-spacing:.14em; }
-.star { color:var(--accent-cyan); font-size:30px; }
 small, aside footer, .intro p, .thread>p { color:var(--text-muted); font-size:13px; font-weight:400; letter-spacing:normal; line-height:1.7; }
 aside footer { margin-top:auto; border:1px solid var(--border-subtle); background:#151929; padding:14px; border-radius:15px; font-size:12px; }
 aside footer div { display:flex; gap:9px; align-items:center; color:#dce2f7; }
@@ -115,8 +114,18 @@ button.primary:hover { background:#c6c7ff; color:#10112b; }
 .chat header { padding:16px 4%; border-bottom:1px solid var(--border-subtle); }
 .chat select { max-width:75%; cursor:pointer; }
 .thread { overflow:auto; padding:24px max(5%, (100% - 760px)/2); }
-.intro { margin:clamp(10px,15vh,180px) auto 20px; text-align:center; }
-.intro .star { display:block; font-size:62px; text-shadow:0 0 40px #50efb866; }
+.thread:has(.intro) { display:flex; flex-direction:column; }
+.intro { margin:auto; text-align:center; width:100%; }
+.nova-orb {
+  display:block; margin:0 auto 14px; width:clamp(104px,21vh,200px);
+  background:radial-gradient(circle,#9982ff40,transparent 67%);
+  filter:drop-shadow(0 0 14px #706dff80);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .nova-orb g { animation:orbit 54s linear infinite; }
+}
+@keyframes orbit { to { transform:rotate(360deg); } }
+.intro h1 span { background:linear-gradient(105deg,#9bdcff,#aba5ff,#e2adff); background-clip:text; color:transparent; }
 h1 { font-weight:500; font-size:clamp(26px,3.5vw,46px); letter-spacing:-.045em; }
 .intro p { margin:12px 0 24px; font-size:15px; }
 .intro button { border:1px solid var(--border-color); margin:4px; }
@@ -143,7 +152,7 @@ main > div [style*="background-color: var(--bg-card)"] { border-radius:18px !imp
   aside svg { width:15px; }
   nav b { margin:0; }
   @media(max-width:360px) { aside svg { display:none; } }
-  .intro { margin-top:4vh; }
+  .nova-orb { width:min(36vw,18vh); }
   .chat form { margin-bottom:12px; }
   .chat header { padding:8px 4%; }
   .actions button { padding:9px; }

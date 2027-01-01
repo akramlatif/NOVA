@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowUp, Mic, Trash2, Volume2 } from 'lucide-react';
+import NovaOrb from './NovaOrb';
 import { api } from '../api';
 
 function readable(message) {
@@ -108,8 +109,8 @@ export default function ChatView({ conversations, activeConversationId: id, setA
     </header>
     <div className="thread" role="log">
       {!messages.length && <div className="intro">
-        <span className="star">&#10022;</span>
-        <h1>What can I help with?</h1>
+        <NovaOrb/>
+        <h1>How can I <span>help you?</span></h1>
         <p>Ask a question or choose Task to use local tools.</p>
         {['Help me plan my day', 'Explain a concept', 'Draft an email'].map(text =>
           <button key={text} disabled={!!busy} onClick={() => setDraft(text)}>{text}</button>)}
