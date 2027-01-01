@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowUp, ArrowUpRight, CalendarDays, Lightbulb, Mail, Mic, Trash2, Volume2 } from 'lucide-react';
+import { ArrowUp, ArrowUpRight, CalendarDays, Lightbulb, Mail, MessagesSquare, Mic, Trash2, Volume2 } from 'lucide-react';
 import NovaOrb from './NovaOrb';
 import { api } from '../api';
 
@@ -108,6 +108,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
 
   return <section className="chat">
     <header>
+      <MessagesSquare size={19} aria-hidden="true"/>
       <select disabled={!!busy} aria-label="Conversation" value={id || ''} onChange={e => select(e.target.value || null)}>
         <option value="">New conversation</option>
         {conversations.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
@@ -135,7 +136,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
       {busy && <p>{busy}</p>}<div ref={end}/>
     </div>
     <form onSubmit={send}>
-      <textarea ref={input} aria-label="Message" disabled={!!busy} rows="3" value={draft} placeholder={mode === 'task' ? 'Describe the task to run...' : 'Message NOVA...'}
+      <textarea ref={input} aria-label="Message" disabled={!!busy} rows="2" value={draft} placeholder={mode === 'task' ? 'Describe the task to run...' : 'Message NOVA...'}
         onChange={e => setDraft(e.target.value)} onKeyDown={e => {
           if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) send(e);
         }}/>
