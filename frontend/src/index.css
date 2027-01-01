@@ -1,14 +1,15 @@
 :root {
-  --bg-primary: #101415;
-  --bg-secondary: #171d1e;
-  --bg-tertiary: #243032;
-  --bg-card: #1b2325;
-  --border-color: #384748;
-  --border-subtle: #243032;
+  color-scheme: dark;
+  --bg-primary: #090b14;
+  --bg-secondary: #111522;
+  --bg-tertiary: #21273c;
+  --bg-card: #151928;
+  --border-color: #353c55;
+  --border-subtle: #21273c;
   --text-main: #f8fafc;
-  --text-muted: #a9bbba;
-  --accent-cyan: #6edcc0;
-  --accent-cyan-hover: #44b99e;
+  --text-muted: #a6afc8;
+  --accent-cyan: #a9aaff;
+  --accent-cyan-hover: #8e90fa;
   --accent-blue: #79a8ff;
   --accent-emerald: #10b981;
   --accent-amber: #f59e0b;
@@ -47,7 +48,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #384748;
+  background: #353c55;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
@@ -61,7 +62,7 @@ button {
   border: none;
   background: transparent;
   color: inherit;
-  transition: all 0.15s ease;
+  transition: background-color .15s, color 0.15s ease;
 }
 
 button:disabled {
@@ -84,8 +85,8 @@ input:focus, textarea:focus, select:focus {
   border-color: var(--accent-cyan);
 }
 
-.workspace { display:grid; grid-template-columns: 214px minmax(0,1fr); height:100dvh; }
-aside { background:#141a1b; padding:24px 16px; border-right:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:24px; }
+.workspace { display:grid; grid-template-columns: clamp(224px,19vw,272px) minmax(0,1fr); height:100dvh; }
+aside { background:#0f1220; padding:24px 16px; border-right:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:24px; overflow-y:auto; }
 aside header, aside button, .chat header, .actions { display:flex; align-items:center; gap:10px; }
 aside header { font-size:19px; font-weight:700; letter-spacing:.14em; }
 .star { color:var(--accent-cyan); font-size:30px; }
@@ -94,11 +95,11 @@ aside footer { margin-top:auto; }
 aside button, .chat button { border-radius:12px; padding:12px; font-size:14px; }
 nav button { width:100%; color:var(--text-muted); margin:3px 0; }
 nav b { margin-left:auto; color:var(--accent-amber); }
-nav button:hover,.chat button:hover, button[aria-current],button[aria-pressed=true] { background:#243837; color:#92f3d9; }
-button.primary { background:var(--accent-cyan); color:#0f2520; font-weight:650; justify-content:center; }
-button.primary:hover { background:#9ef4db; color:#092621; }
-:focus-visible { outline:2px solid #b4fae6; outline-offset:2px; }
-.chat { flex:1; min-height:0; display:grid; grid-template-rows:auto 1fr auto; background:radial-gradient(ellipse at 50% 32%, #182825, transparent 56%); }
+nav button:hover,.chat button:hover, button[aria-current],button[aria-pressed=true] { background:#242943; color:#cdceff; }
+button.primary { background:linear-gradient(115deg,#c5c0ff,#8aaaff); color:#11122b; font-weight:650; justify-content:center; }
+button.primary:hover { background:#c6c7ff; color:#10112b; }
+:focus-visible { outline:2px solid #bbbfff; outline-offset:2px; }
+.chat { flex:1; min-height:0; display:grid; grid-template-rows:auto 1fr auto; background:radial-gradient(ellipse at 50% 33%, #1c2043, transparent 64%); }
 .chat header { padding:16px 4%; border-bottom:1px solid var(--border-subtle); }
 .chat select { max-width:75%; cursor:pointer; }
 .thread { overflow:auto; padding:24px max(5%, (100% - 760px)/2); }
@@ -111,7 +112,7 @@ article { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.65; margin
 article strong { display:block; font-size:12px; color:var(--accent-cyan); }
 article.user { margin-left:auto; width:fit-content; max-width:85%; background:var(--bg-tertiary); border-radius:18px 18px 4px 18px; padding:12px 18px; }
 .chat form { width:min(92%,760px); margin:12px auto 4vh; border:1px solid var(--border-color); border-radius:20px; background:var(--bg-card); padding:12px; box-shadow:0 10px 40px #0003; }
-.chat form:focus-within { border-color:#579989; }
+.chat form:focus-within { border-color:#9298ff; }
 .chat textarea { width:100%; font-size:16px; resize:none; border:none; background:none; outline:none; }
 .actions { gap:4px; }
 .actions select { margin-right:auto; }
@@ -143,4 +144,4 @@ main > div [style*="background-color: var(--bg-card)"] { border-radius:18px !imp
 main > div h1 { font-size:clamp(22px,3vw,32px) !important; font-weight:550 !important; }
 main > div > div:first-child { border-bottom:1px solid var(--border-color); padding-bottom:18px; }
 main > div input, main > div select, main > div textarea { border-radius:10px !important; }
-main > div { background:linear-gradient(155deg,#192824,transparent 40%); }
+main > div { background:linear-gradient(155deg,#191c35,transparent 40%); }
