@@ -88,11 +88,15 @@ input:focus, textarea:focus, select:focus {
 .workspace { display:grid; grid-template-columns: clamp(224px,19vw,272px) minmax(0,1fr); height:100dvh; }
 aside { background:#0f1220; padding:24px 16px; border-right:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:24px; overflow-y:auto; }
 aside header, aside button, .chat header, .actions { display:flex; align-items:center; gap:10px; }
-aside header { font-size:19px; font-weight:700; letter-spacing:.14em; }
+aside header svg { color:#babaff; filter:drop-shadow(0 0 9px #847aff88); }
+aside header small { font-size:11px; background:#21253c; padding:1px 7px; border-radius:6px; }
+aside header { padding:4px 8px; font-size:20px; font-weight:700; letter-spacing:.14em; }
 .star { color:var(--accent-cyan); font-size:30px; }
 small, aside footer, .intro p, .thread>p { color:var(--text-muted); font-size:13px; font-weight:400; letter-spacing:normal; line-height:1.7; }
 aside footer { margin-top:auto; }
 aside button, .chat button { border-radius:12px; padding:12px; font-size:14px; }
+nav span { display:block; margin:6px 12px 12px; text-transform:uppercase; font-size:10px; font-weight:650; letter-spacing:.17em; color:#8993b2; }
+nav button[aria-current] { background:linear-gradient(100deg,#333460,#202640); box-shadow:inset 3px 0 #a7aaff; color:#e4e5ff; }
 nav button { width:100%; color:var(--text-muted); margin:3px 0; }
 nav b { margin-left:auto; color:var(--accent-amber); }
 nav button:hover,.chat button:hover, button[aria-current],button[aria-pressed=true] { background:#242943; color:#cdceff; }
@@ -125,7 +129,7 @@ main > div [style*="background-color: var(--bg-card)"] { border-radius:18px !imp
 @media(max-width:760px) {
   .workspace { grid-template-columns:100%; grid-template-rows:auto minmax(0,1fr); }
   aside { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:5px; gap:3px; border-bottom:1px solid var(--border-color); }
-  aside header,aside footer { display:none; }
+  aside header,aside footer,nav span { display:none; }
   nav { display:contents; }
   aside button { justify-content:center; white-space:nowrap; padding:9px 2px; margin:0; font-size:12px; gap:4px; }
   aside svg { width:15px; }

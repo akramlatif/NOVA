@@ -1,5 +1,5 @@
 import React from 'react';
-import { MessageCircle, ListChecks, AudioLines, Brain, Monitor, Cpu, Settings, Plus } from 'lucide-react';
+import { MessageCircle, ListChecks, AudioLines, Brain, Monitor, Cpu, Settings, Plus, Orbit } from 'lucide-react';
 
 const views = [
   ['chat', 'Chat', MessageCircle], ['tasks', 'Tasks', ListChecks],
@@ -9,9 +9,9 @@ const views = [
 
 export default function Sidebar({ currentView, setCurrentView, systemStatus, pendingApprovalsCount, onResetConversation }) {
   return <aside>
-    <header><span className="star">&#10022;</span> NOVA <small>2.0</small></header>
+    <header><Orbit size={32} aria-hidden="true"/> NOVA <small>v2.0</small></header>
     <button className="primary" onClick={onResetConversation}><Plus size={18}/> New chat</button>
-    <nav aria-label="Workspace">{views.map(([id, label, Icon]) =>
+    <nav aria-label="Workspace"><span>Workspace</span>{views.map(([id, label, Icon]) =>
       <button key={id} aria-current={id === currentView ? 'page' : undefined} onClick={() => setCurrentView(id)}>
         <Icon size={18}/>{label}{id === 'tasks' && pendingApprovalsCount > 0 && <b>{pendingApprovalsCount}</b>}
       </button>)}</nav>
