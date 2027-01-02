@@ -192,3 +192,32 @@ main > div h1 { font-size:clamp(22px,3vw,32px) !important; font-weight:550 !impo
 main > div > div:first-child { border-bottom:1px solid var(--border-color); padding-bottom:18px; }
 main > div input, main > div select, main > div textarea { border-radius:10px !important; }
 main > div { background:linear-gradient(155deg,#191c35,transparent 40%); }
+
+.service { margin-left:auto; color:#ffc47b; font:11px var(--font-mono); text-transform:uppercase; letter-spacing:.12em; }
+.service::before { content:""; display:inline-block; width:6px; height:6px; margin:0 8px 2px 0; background:currentColor; border-radius:50%; box-shadow:0 0 9px; }
+.service[data-online=true] { color:#58ecc9; }
+.chat header select { min-width:0; }
+.monitor { display:none; }
+@media(min-width:1120px) {
+  .chat { grid-template-columns:minmax(0,1fr) clamp(224px,20vw,310px); }
+  .chat header { grid-column:1/-1; }
+  .monitor { display:flex; flex-direction:column; gap:16px; grid-column:2; grid-row:2/4; padding:24px 20px 24px 0; overflow:auto; }
+}
+.monitor section {
+  border:1px solid #1e4258; padding:18px; border-radius:12px;
+  background:linear-gradient(135deg,#0c2235ed,#091522eb);
+}
+.monitor h2,.monitor div,.monitor p,.monitor button { display:flex; align-items:center; gap:9px; font-size:13px; }
+.monitor h2 { color:#8fe9ff; text-transform:uppercase; letter-spacing:.12em; font-size:11px; }
+.monitor div { margin-top:18px; color:#b2c9dc; }
+.monitor b { margin-left:auto; color:white; font:16px var(--font-mono); }
+.monitor p { justify-content:center; color:#a5bdd1; margin-top:12px; overflow-wrap:anywhere; }
+.monitor button { width:100%; justify-content:space-between; color:#78daff; margin-top:18px; padding:14px 0 0; border-radius:0; border-top:1px solid #1f3d54; }
+.monitor button:hover { color:white; background:transparent; }
+.monitor .dial {
+  margin:20px auto 0; flex-direction:column; justify-content:center; gap:0;
+  width:112px; aspect-ratio:1; border-radius:50%; outline:1px dashed #427292; outline-offset:5px;
+  background:radial-gradient(circle,#10283d,#0c1d2d 62%,transparent 63%),
+    conic-gradient(#41efff,#828aff var(--used),#20384f var(--used));
+}
+.dial strong { color:white; font:600 24px var(--font-mono); }

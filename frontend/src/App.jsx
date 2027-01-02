@@ -14,7 +14,7 @@ export default function App() {
   const [conversations, setConversations] = useState([]);
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [systemStatus, setSystemStatus] = useState(null);
-  const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [pendingApprovals, setPendingApprovals] = useState(null);
 
   const [drafts, setDrafts] = useState(() => new Map());
   const [session, setSession] = useState(0);
@@ -31,14 +31,14 @@ export default function App() {
       const [convs, status, apprs] = await Promise.all([
         api.getConversations().catch(() => []),
         api.getSystemStatus().catch(() => null),
-        api.getApprovals().catch(() => []),
+        api.getApprovals().catch(() => null),
       ]);
       setConversations(convs || []);
       if (convs && convs.length > 0) {
         setActiveConversationId(convs[0].id);
       }
       setSystemStatus(status);
-      setPendingApprovals(apprs || []);
+      setPendingApprovals(apprs);
     } catch (err) {
       console.error(err);
     }
@@ -49,10 +49,10 @@ export default function App() {
     try {
       const [status, apprs] = await Promise.all([
         api.getSystemStatus().catch(() => null),
-        api.getApprovals().catch(() => []),
+        api.getApprovals().catch(() => null),
       ]);
       setSystemStatus(status);
-      setPendingApprovals(apprs || []);
+      setPendingApprovals(apprs);
     } catch (err) {
       // background poll error silent
     }
@@ -102,7 +102,7 @@ export default function App() {
         currentView={currentView}
         setCurrentView={setCurrentView}
         systemStatus={systemStatus}
-        pendingApprovalsCount={pendingApprovals.length}
+        pendingApprovalsCount={pendingApprovals?.length ?? 0}
         onResetConversation={handleResetConversation}
       />
 
@@ -111,6 +111,9 @@ export default function App() {
         <React.Suspense fallback={<p role="status">Loading view...</p>}>
         {currentView === 'chat' && (
           <ChatView key={session} drafts={drafts} setDrafts={setDrafts}
+            status={systemStatus}
+            approvals={pendingApprovals?.length}
+            openSystem={() => setCurrentView("system")}
             openTasks={() => setCurrentView("tasks")}
             conversations={conversations}
             activeConversationId={activeConversationId}

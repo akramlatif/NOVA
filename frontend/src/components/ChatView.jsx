@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ArrowUp, ArrowUpRight, CalendarDays, Lightbulb, Mail, MessagesSquare, Mic, Trash2, Volume2 } from 'lucide-react';
+import MonitorPanel from './MonitorPanel';
 import NovaOrb from './NovaOrb';
 import { api } from '../api';
 
@@ -18,7 +19,7 @@ function readable(message) {
 }
 
 export default function ChatView({ conversations, activeConversationId: id, setActiveConversationId: select,
-  refreshConversations, onNotify, openTasks, drafts, setDrafts }) {
+  refreshConversations, onNotify, openTasks, status, approvals, openSystem, drafts, setDrafts }) {
   const [messages, setMessages] = useState([]);
   const [mode, setMode] = useState('chat');
   const [busy, setBusy] = useState('');
@@ -114,6 +115,7 @@ export default function ChatView({ conversations, activeConversationId: id, setA
         {conversations.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
       </select>
       {id && <button aria-label="Delete conversation" disabled={!!busy} onClick={remove}><Trash2 size={17}/></button>}
+      <span className="service" data-online={!!status}>{status ? 'Online' : 'Offline'}</span>
     </header>
     <div className="thread" role="log">
       {!messages.length && <div className="intro">
@@ -149,5 +151,6 @@ export default function ChatView({ conversations, activeConversationId: id, setA
         <button className="primary" aria-label="Send" disabled={!!busy || !draft.trim()}><ArrowUp size={19}/></button>
       </div>
     </form>
+    <MonitorPanel status={status} approvals={approvals} openTasks={openTasks} openSystem={openSystem}/>
   </section>;
 }
