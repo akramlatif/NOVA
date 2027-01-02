@@ -1,5 +1,7 @@
 """Run after npm build. Only the loopback test server and fixture data are used."""
 from functools import partial
+from io import BytesIO
+import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
@@ -14,7 +16,7 @@ def mock_api(route):
     path = route.request.url.split("/api/")[-1].split("?")[0]
     data = {
         "system/status": dict(cpu_percent=18, ram_percent=42, ram_used_gb=3.4,
-                              ram_total_gb=8, disk_percent=20, disk_free_gb=30, running_agents=[]),
+                              ram_total_gb=8, disk_percent=20, disk_free_gb=30, active_tasks=2, running_agents=["task_orchestrator"]),
         "settings": dict(memory_enabled=True, model_name="Local model"),
         "voice/status": dict(wakeword_enabled=False, speech_rate=175),
         "devices/pair/request": dict(code="NOVA-1234ABCD", expires_in_seconds=300),
@@ -25,6 +27,25 @@ def mock_api(route):
         "conversations/test": dict(messages=[dict(role="assistant", content="Test reply")]),
     }
     route.fulfill(json=data.get(path, []))
+
+
+def capture_preview(page, output):
+    """Encode actual Edge frames. Only --animate needs Pillow."""
+    from PIL import Image
+
+    frames = []
+    for index in range(36):
+        if index == 18:
+            page.get_by_role("button", name="Plan my day").click()
+            page.mouse.move(0, 0)
+        page.evaluate("""time => document.querySelector('.nova-orb').getAnimations({subtree:true})
+            .forEach(animation => { animation.pause(); animation.currentTime = time; })""", index * 360)
+        frame = Image.open(BytesIO(page.screenshot())).convert("RGB")
+        if not frames:
+            palette = frame.quantize(colors=255)
+        frames.append(frame.quantize(palette=palette, dither=Image.Dither.NONE))
+    frames[0].save(output / "nova-welcome.gif", save_all=True, append_images=frames[1:],
+                   duration=100, loop=0, optimize=False)
 
 
 def main():
@@ -43,7 +64,20 @@ def main():
             page.locator("textarea").wait_for()
             page.get_by_text("Local service connected").wait_for(state="attached")
             assert page.locator("aside progress").evaluate_all("bars => bars.map(bar => bar.value)") == [18, 42]
+            panel = page.get_by_label("System overview")
+            assert panel.is_visible() == (width == 1280)
+            assert page.locator(".service").inner_text().lower() == "online"
+            if width == 1280:
+                assert panel.locator(".dial strong").inner_text() == "20%"
+                assert panel.get_by_text("task orchestrator").is_visible()
+                assert panel.locator("b").all_text_contents() == ["2", "1", "0"]
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            page.emulate_media(reduced_motion="reduce")
+            assert page.locator(".rotor").first.evaluate("el => !el.getAnimations().length")
             page.screenshot(path=output / f"nova-{width}.png")
+            page.emulate_media(reduced_motion="no-preference")
+            if width == 1280 and "--animate" in sys.argv:
+                capture_preview(page, output)
             page.get_by_role("button", name="Plan my day").click()
             composer = page.get_by_label("Message", exact=True)
             assert composer.input_value().startswith("Help me plan my day")
@@ -102,6 +136,17 @@ def main():
             assert message.input_value() == "First chat draft"
             picker.select_option("")
             assert message.input_value() == "New thread draft"
+            if width == 1280:
+                panel.get_by_role("button", name="System details").click()
+                page.locator("main h1").wait_for()
+                page.get_by_role("navigation").get_by_text("Chat", exact=True).click()
+                panel.get_by_role("button", name="Review tasks").click()
+                page.locator("main h1").wait_for()
+                page.route("**/api/system/status", lambda route: route.fulfill(status=503, json={}))
+                page.get_by_role("navigation").get_by_text("Chat", exact=True).click()
+                page.get_by_text("Service unavailable").wait_for()
+                assert panel.get_by_text("Storage unavailable").is_visible()
+                assert not page.locator("aside progress").count()
             assert not errors, errors
             page.close()
         browser.close()
