@@ -8,12 +8,28 @@ and through a web interface — with explicit permissions and security from day 
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference)" srcset="docs/screenshots/nova-welcome.gif">
-  <img src="docs/screenshots/nova-1280.png" width="100%" alt="NOVA desktop with the orbital welcome screen, planning, learning and writing prompts, and message composer">
+  <img src="docs/screenshots/nova-1280.png" width="100%" alt="NOVA dashboard with a cyan orbital display, CPU and memory meters, storage usage, running agents and pending approvals">
 </picture>
 
 [Desktop](docs/screenshots/nova-1280.png) · [Phone](docs/screenshots/nova-390.png) · [Devices on desktop](docs/screenshots/devices-1280.png) · [Devices on phone](docs/screenshots/devices-390.png)
 
-The preview shows the **Plan my day** prompt filling the composer. The animation is sped up and uses simulated system readings.
+On wide screens, **System details** opens the resource monitor and **Review tasks** opens the task queue. On smaller screens, use **System** and **Tasks** in the navigation bar. NOVA refreshes local readings every five seconds while the dashboard is visible.
+
+The preview uses simulated readings and speeds up the orbital animation. Selecting **Plan my day** fills the composer so you can edit the message before sending it.
+
+<details>
+<summary>Refresh the dashboard previews</summary>
+
+From the repository root, activate the Python environment and run these PowerShell commands with Microsoft Edge installed. The optional animation step uses Pillow.
+
+```powershell
+npm.cmd --prefix frontend run build
+python tests/ui_smoke.py --animate
+```
+
+Omit `--animate` to run the browser checks and refresh just the four PNGs. The browser test uses a loopback server and fixture data.
+
+</details>
 
 **Dashboard upgrade** — Open **Devices → Create a local account** on the NOVA computer. The shared default login has been removed. [Account setup and draft behavior](docs/NOVA_2.md#dashboard-accounts-and-pairing)
 
