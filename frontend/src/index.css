@@ -119,13 +119,13 @@ button.primary:hover { background:#c6c7ff; color:#10112b; }
 .thread { overflow:auto; padding:24px max(5%, (100% - 760px)/2); }
 .thread:has(.intro) { display:flex; flex-direction:column; }
 .intro { margin:auto; text-align:center; width:100%; }
-.nova-orb {
-  display:block; margin:0 auto 14px; width:clamp(104px,21vh,200px);
-  background:radial-gradient(circle,#9982ff40,transparent 67%);
-  filter:drop-shadow(0 0 14px #706dff80);
+.chat .intro .nova-orb {
+  display:block; margin:0 auto 8px; width:100%; height:clamp(150px,34vh,360px);
+  filter:drop-shadow(0 0 8px #1bbcff47);
 }
 @media (prefers-reduced-motion:no-preference) {
-  .nova-orb g { animation:orbit 54s linear infinite; }
+  .nova-orb .rotor { animation:orbit 48s linear infinite; }
+  .nova-orb .reverse { animation:orbit 26s linear infinite reverse; }
 }
 @keyframes orbit { to { transform:rotate(360deg); } }
 .intro h1 span { background:linear-gradient(105deg,#9bdcff,#aba5ff,#e2adff); background-clip:text; color:transparent; }
@@ -157,7 +157,7 @@ article.user { margin-left:auto; width:fit-content; max-width:85%; background:va
 .actions select { border-radius:10px; background:#21273c; }
 .actions .primary { border-radius:50%; margin-left:6px; }
 @media(max-height:700px) {
-  .chat .nova-orb { width:90px; margin-bottom:4px; }
+  .chat .intro .nova-orb { height:22vh; }
   .intro p { margin:6px 0 10px; }
   .thread { padding-block:12px; }
   .chat form { margin:6px auto 12px; }
@@ -178,7 +178,7 @@ main > div [style*="background-color: var(--bg-card)"] { border-radius:18px !imp
   aside svg { width:15px; }
   nav b { margin:0; }
   @media(max-width:360px) { aside svg { display:none; } }
-  .nova-orb { width:min(36vw,18vh); }
+  .chat .intro .nova-orb { height:auto; }
   .chat form { margin-bottom:12px; }
   .chat header { padding:8px 4%; }
   .actions button { padding:9px; }
