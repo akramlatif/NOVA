@@ -120,8 +120,8 @@ export default function ChatView({ conversations, activeConversationId: id, setA
     <div className="thread" role="log">
       {!messages.length && <div className="intro">
         <NovaOrb/>
-        <h1>How can I <span>help you?</span></h1>
-        <p>{mode === 'chat' ? 'Ask a question or start with an idea below.' : 'Describe what you want NOVA to do on this computer.'}</p>
+        <h1>NOVA</h1>
+        <p>{mode === 'chat' ? 'How can I help you today?' : 'Describe what you want NOVA to do on this computer.'}</p>
         {mode === 'chat' && <div className="suggestions">
           {suggestions.map(([Icon, title, prompt]) =>
             <button key={title} disabled={!!busy} onClick={() => {
